@@ -1,0 +1,107 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.features.command.commands.client.marketplace
+
+import net.ccbluex.liquidbounce.features.command.CommandException
+import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
+import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
+import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
+import net.ccbluex.liquidbounce.features.command.brigadier.get
+import net.ccbluex.liquidbounce.features.marketplace.MarketplaceManager
+import net.ccbluex.liquidbounce.features.marketplace.SubscribedItem
+import net.ccbluex.liquidbounce.features.marketplace.UpdateResult
+import net.ccbluex.liquidbounce.utils.client.MessageMetadata
+import net.ccbluex.liquidbounce.utils.client.chat
+import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.client.markAsError
+import net.ccbluex.liquidbounce.utils.client.regular
+import net.ccbluex.liquidbounce.utils.client.variable
+
+object MarketplaceUpdateCommand {
+
+    private const val MESSAGE_ID = "CMarketplace#update"
+
+    fun CmdLiteralScope.update() {
+        literal("update") {
+            optional(
+                "item",
+                ClientStringArgumentType.string(),
+                default = null,
+                subscribedSuggestions,
+            ) { input ->
+                execSuspend { ctx ->
+                    this@update.update(ctx.get(input))
+                }
+            }
+        }
+    }
+
+    private suspend fun CmdI18n.update(input: String?) {
+        if (input != null) {
+            updateSingle(subscribedItem(input))
+        } else {
+            updateAll()
+        }
+    }
+
+    private suspend fun CmdI18n.updateAll() {
+        if (MarketplaceManager.subscribedItems.isEmpty()) {
+            throw CommandException(t("update.noSubscribedItems"))
+        }
+
+        chat(regular(t("update.updatingAll")), metadata = MessageMetadata(id = MESSAGE_ID))
+        val results = MarketplaceManager.updateAll().onEach { report(it) }
+        val failed = results.count { it is UpdateResult.Failed || it is UpdateResult.Incompatible }
+        if (failed > 0) {
+            throw CommandException(t("update.updatedAllWithFailures", failed, results.size))
+        }
+        chat(regular(t("update.updatedAll")), metadata = MessageMetadata(id = MESSAGE_ID))
+    }
+
+    private suspend fun CmdI18n.updateSingle(item: SubscribedItem) {
+        try {
+            report(MarketplaceManager.update(item))
+        } catch (@Suppress("SwallowedException") e: Exception) {
+            logger.error("Failed to update item ${item.id}", e)
+
+            throw CommandException(
+                t("error.updateFailed", variable(item.address), variable(e.message ?: "Unknown error"))
+            )
+        }
+    }
+
+    private fun CmdI18n.report(result: UpdateResult) {
+        val (item, text) = when (result) {
+            is UpdateResult.Updated -> result.item to regular(
+                t("update.success", variable(result.item.address), variable(result.revision.version))
+            )
+            is UpdateResult.NoUpdate -> result.item to regular(t("update.noUpdate", variable(result.item.address)))
+            is UpdateResult.Incompatible -> result.item to markAsError(result.unavailable.text())
+            is UpdateResult.Failed -> result.item to markAsError(
+                t(
+                    "error.updateFailed",
+                    variable(result.item.address),
+                    variable(result.error.message ?: "Unknown error")
+                )
+            )
+        }
+        chat(text, metadata = MessageMetadata(id = "$MESSAGE_ID#${item.id}"))
+    }
+
+}

@@ -1,0 +1,26 @@
+.idea/*
+!.idea/copyright/
+!.idea/codeInsightSettings.xml
+*.iml
+*.ipr
+*.iws
+/bin/
+/.settings/
+/.gradle/
+/build/
+/run/
+/mcef/
+/logs/
+/.kotlin/
+.DS_Store
+*.log
+/.fabric/
+.env
+/anti-cheats/
+.narrafork
+
+# DJL 原生库（140MB，构建时自动下载，不进仓库）
+src/main/resources/ai/djl/pytorch/native/
+
+# 上游 CI 配置需要 CCBlueX 密钥，本分支不使用
+.github/workflows/
