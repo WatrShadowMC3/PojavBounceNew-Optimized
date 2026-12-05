@@ -1,5 +1,7 @@
 # PojavBounceNew-Optimized
 
+> ⚠️ **免责声明**：本项目仅供学习交流与技术研究使用。请勿用于任何违反游戏服务条款、服务器规则或当地法律法规的用途。使用本客户端造成的账号封禁、数据丢失或其他后果，由使用者自行承担。
+
 基于 [PojavBounceNew](https://github.com/Seagdo2/PojavBounceNew)（LiquidBounce 0.43.0 的 Android 移植版）的界面还原与性能优化分支。
 
 把移植版里被缩小/简化掉的界面还原成 **官方 LiquidBounce Nextgen** 的样子，并修掉了若干渲染与兼容问题。
