@@ -194,11 +194,7 @@ object ModuleArrayList : ClientModule("ArrayList", ModuleCategories.RENDER) {
     private val shadowStrength by float("Shadow Strength", 0.08f, 0.01f..1f)
     private val shadowDensity by int("Shadow Density", 6, 0..10)
 
-    /**
-     * 官方 ArrayList.svelte 样式：每条一个左侧 4px 强调色竖条 + 右侧直角的
-     * 半透明黑块，14px 字，padding 5px 8px。默认开启，关掉回到本移植版的
-     * 可自定义渲染（发光/阴影/多色调色等）。
-     */
+    /** 官方 ArrayList.svelte 样式：左 4px 竖条 + 右侧直角、14px、padding 5x8 */
     private val officialStyle by boolean("Official Style", true)
 
     // —— 性能（手机）——
@@ -261,12 +257,36 @@ object ModuleArrayList : ClientModule("ArrayList", ModuleCategories.RENDER) {
     }
 
     /** 模块当前选择的模式名 (Tags 用): 优先直接的 ModeValueGroup, 其次单个 ChoiceListValue */
+    /**
+     * 缓存每个模块里"承载标签的那个配置组"的引用。
+     *
+     * 原来每帧、每个模块都要 `get().toList()` 加两次 `filterIsInstance`，
+     * 30 个模块就是每帧 90 次列表分配，GC 抖动会直接体现为掉帧。
+     */
+    private class ModeTagCache(
+        val valuesSize: Int,
+        val group: net.ccbluex.liquidbounce.config.types.group.ModeValueGroup<*>?,
+        val choice: net.ccbluex.liquidbounce.config.types.list.ChoiceListValue<*>?,
+    )
+
+    private val modeTagCache = HashMap<ClientModule, ModeTagCache>(64)
+
     private fun modeTagOf(module: ClientModule): String? {
-        val direct = module.get().toList()
-        direct.filterIsInstance<net.ccbluex.liquidbounce.config.types.group.ModeValueGroup<*>>()
-            .firstOrNull()?.let { return it.activeMode.tag }
-        direct.filterIsInstance<net.ccbluex.liquidbounce.config.types.list.ChoiceListValue<*>>()
-            .firstOrNull()?.let { choice -> (choice.get() as? Tagged)?.let { return it.tag } }
+        val size = module.get().size
+        val cached = modeTagCache[module]
+        if (cached == null || cached.valuesSize != size) {
+            val direct = module.get().toList()
+            val group = direct
+                .filterIsInstance<net.ccbluex.liquidbounce.config.types.group.ModeValueGroup<*>>()
+                .firstOrNull()
+            val choice = direct
+                .filterIsInstance<net.ccbluex.liquidbounce.config.types.list.ChoiceListValue<*>>()
+                .firstOrNull()
+            modeTagCache[module] = ModeTagCache(size, group, choice)
+            return group?.activeMode?.tag ?: (choice?.get() as? Tagged)?.tag
+        }
+        cached.group?.let { return it.activeMode.tag }
+        cached.choice?.let { return (it.get() as? Tagged)?.tag }
         return null
     }
 
@@ -340,38 +360,38 @@ object ModuleArrayList : ClientModule("ArrayList", ModuleCategories.RENDER) {
         val padH = 8
         val barW = 4
         val rowH = font.lineHeight + padV * 2
-        val bg = 0xAD000000.toInt()          // black 68%
+        val bg = 0xAD000000.toInt()
         val accent = ClickGuiPalette.ACCENT
         val tagColor = 0xFFAAAAAA.toInt()
+        val screenW = mc.window.guiScaledWidth
+        val right = screenW - 4
 
+        // 官方 ArrayList.svelte 是 width: max-content —— 每行宽度跟着自己的文字走，
+        // 整体贴右边缘，所以左边缘是参差的。这里保持逐行绘制，不做合并。
         var y = 4
         for (entry in entries) {
-            val nameW = entry.textWidth
-            val tagW = entry.tag?.let { GuiRender2D.textWidth(font, it) } ?: 0
-            val contentW = nameW + tagW
-            val w = barW + padH * 2 + contentW
-            val x = mc.window.guiScaledWidth - w - 4
+            val tagW = entry.tag?.let { GuiRender2D.textWidth(font, it) + 4 } ?: 0
+            val w = barW + padH * 2 + entry.textWidth + tagW
+            val x = right - w
+            val bottom = y + rowH
 
-            // 背景（右侧直角，左侧 4px 圆角用矩形近似）
             ctx.drawQuad(
                 x.toFloat(), y.toFloat(),
-                (x + w).toFloat(), (y + rowH).toFloat(),
+                right.toFloat(), bottom.toFloat(),
                 Color4b(bg), Color4b.TRANSPARENT,
             )
-            // 左侧强调色竖条
             ctx.drawQuad(
                 x.toFloat(), y.toFloat(),
-                (x + barW).toFloat(), (y + rowH).toFloat(),
+                (x + barW).toFloat(), bottom.toFloat(),
                 Color4b(accent), Color4b.TRANSPARENT,
             )
-            // 文本
-            val tx = x + barW + padH
+
             val ty = y + padV
-            ctx.text(font, entry.text, tx, ty, ClickGuiPalette.TEXT, false)
-            if (entry.tag != null) {
-                ctx.text(font, entry.tag, tx + nameW, ty, tagColor, false)
+            ctx.text(font, entry.text, x + barW + padH, ty, ClickGuiPalette.TEXT, false)
+            entry.tag?.let {
+                ctx.text(font, it, x + barW + padH + entry.textWidth + 4, ty, tagColor, false)
             }
-            y += rowH
+            y = bottom
         }
     }
 

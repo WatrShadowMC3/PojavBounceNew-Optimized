@@ -61,6 +61,7 @@ import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMusic
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandRemoteView
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandSay
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandServerInfo
@@ -145,6 +146,7 @@ object CommandManager : EventListener {
 
     fun registerInbuilt() {
         register(CommandPing)
+        register(CommandMusic)
         register(CommandTps)
         register(CommandUsername)
         register(CommandClear)

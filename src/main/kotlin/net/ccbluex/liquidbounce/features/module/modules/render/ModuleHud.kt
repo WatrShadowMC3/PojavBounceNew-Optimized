@@ -50,7 +50,12 @@ import net.minecraft.client.gui.screens.Screen
  * The client in-game dashboard.
  */
 
-object ModuleHud : ClientModule("HUD", ModuleCategories.RENDER, state = true, hide = true) {
+/**
+ * 安卓版没有主题 HUD，本模块已从模块列表移除且始终保持关闭。
+ * 注意：这里必须用 state = false，不能用 init { enabled = false } ——
+ * overlay 属性声明在 init 之后，提前禁用会触发 onDisabled 里的 overlay.close() 空指针。
+ */
+object ModuleHud : ClientModule("HUD", ModuleCategories.RENDER, state = false, hide = true) {
 
     override val running
         get() = this.enabled && !isDestructed

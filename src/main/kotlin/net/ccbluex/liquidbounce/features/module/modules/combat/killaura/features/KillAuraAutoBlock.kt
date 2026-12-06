@@ -71,6 +71,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.ItemUseAnimation
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.HitResult
 import kotlin.jvm.optionals.getOrNull
 
@@ -132,6 +133,71 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
         }
     }
 
+    /**
+     * 预测格挡：不等对手真的打出伤害，提前进入格挡状态。
+     *
+     * - Off       关闭
+     * - Swing     对手挥砍动画出现时（攻击包已发出）
+     * - Cooldown  对手攻击冷却就绪，随时可能出手
+     * - Layered   上面两个任一命中
+     * - Range     只要对手在预测范围内就保持格挡
+     */
+    private val predictMode by enumChoice("PredictMode", PredictMode.LAYERED)
+    private val predictRange by float("PredictRange", 4.5f, 1f..8f, "blocks")
+    private val predictCooldown by float("PredictCooldown", 0.85f, 0.1f..1f, "")
+    private val predictSwingHold by int("PredictSwingHold", 4, 1..10)
+    private val predictHold by int("PredictHold", 3, 1..20)
+
+    private var predictHoldUntilTick = 0L
+
+    private fun isAboutToBeAttacked(): Boolean {
+        if (blockMode != BlockMode.PREDICT) {
+            return false
+        }
+
+        val now = player.tickCount.toLong()
+        if (now < predictHoldUntilTick) {
+            return true
+        }
+
+        for (target in targetTracker.targets()) {
+            if (player.squaredBoxedDistanceTo(target) > predictRange.sq()) {
+                continue
+            }
+
+            val swinging = target.getSwingAnimation(0f) > 0f
+            val cooldownReady = (target as? Player)
+                ?.getAttackStrengthScale(0.5f)
+                ?.let { it >= predictCooldown } ?: false
+
+            val detected = when (predictMode) {
+                PredictMode.SWING -> swinging
+                PredictMode.COOLDOWN -> cooldownReady
+                PredictMode.LAYERED -> swinging || cooldownReady
+            }
+
+            if (!detected) {
+                continue
+            }
+
+            val window = if (swinging) {
+                maxOf(predictHold, predictSwingHold).toLong()
+            } else {
+                predictHold.toLong()
+            }
+            predictHoldUntilTick = now + window
+            return true
+        }
+
+        return false
+    }
+
+    enum class PredictMode(override val tag: String) : Tagged {
+        SWING("Swing"),
+        COOLDOWN("Cooldown"),
+        LAYERED("Layered"),
+    }
+
     init {
         tree(OnlyWhenInDanger)
     }
@@ -182,6 +248,9 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
 
     private var isInDanger = false
 
+    /** 本 tick 的预测结果，避免一帧内重复计算 */
+    private var predictingNow = false
+
     /**
      * This will decrease our CPS and prioritize blocking.
      */
@@ -198,7 +267,11 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             }
 
             // If we haven't blocked, and we are in danger, prioritize blocking
-            return !hasBlockedSinceAttack && (!OnlyWhenInDanger.enabled || isInDanger)
+            if (blockMode == BlockMode.PREDICT && !predictingNow) {
+                return false
+            }
+
+            return !hasBlockedSinceAttack && (!OnlyWhenInDanger.enabled || isInDanger || predictingNow)
         }
 
     override fun onDisabled() {
@@ -228,7 +301,14 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             return false
         }
 
-        if (OnlyWhenInDanger.enabled && !isInDanger) {
+        // PREDICT 模式：没预测到对手出手就不举盾
+        if (blockMode == BlockMode.PREDICT && !predictingNow) {
+            this.stopBlocking()
+            return false
+        }
+
+        // 预测命中时即使 OnlyWhenInDanger 没判定为危险，也允许提前举盾
+        if (OnlyWhenInDanger.enabled && !isInDanger && !predictingNow) {
             this.stopBlocking()
             return false
         }
@@ -283,6 +363,7 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
         }
 
         isInDanger = OnlyWhenInDanger.isInDanger()
+        predictingNow = isAboutToBeAttacked()
         debugParameter("IsInDanger") { isInDanger }
         debugParameter("blockingTicks") { blockingTicks }
         debugParameter("isBlocking") { player.isBlocking }
@@ -467,6 +548,12 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
         BASIC("Basic"),
         INTERACT("Interact"),
         FAKE("Fake"),
+
+        /**
+         * 预判模式：只有预测到对手即将出手时才举盾，平时不举。
+         * 预测条件与提前量见 Predict* 参数。
+         */
+        PREDICT("Predict"),
     }
 
     enum class UnblockMode(override val tag: String) : Tagged {

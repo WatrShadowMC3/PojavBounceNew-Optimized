@@ -16,6 +16,7 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerTickEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.utils.entity.armorItems
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraTargetTracker
@@ -44,7 +45,7 @@ import kotlin.math.sin
 object ModuleSolsticeModernTargetInfo : ClientModule(
     "TargetInfo",
     ModuleCategories.RENDER,
-    aliases = listOf("RiseTargetInfo"),
+    aliases = listOf("RiseTargetInfo", "TargetHud"),
 ) {
 init { enabled = true }
     private enum class BackgroundMode(override val tag: String) : Tagged {
@@ -52,8 +53,8 @@ init { enabled = true }
     }
 
     // —— 布局 ——
-    private val targetInfoX by int("Position X", 500, 0..2000)
-    private val targetInfoY by int("Position Y", 266, 0..1200)
+    private val targetInfoX by int("X", 620, 0..2000)
+    private val targetInfoY by int("Y", 290, 0..1200)
     private val uiScale by float("UI Scale", 1f, 0.5f..2f)
     private val fontSize by int("Font Size", 11, 8..20)
 
@@ -65,10 +66,10 @@ init { enabled = true }
 
     // —— 背景 / 边框 ——
     private val backgroundMode by enumChoice("Background Mode", BackgroundMode.CUSTOM)
-    private val backgroundColor by color("Background Color", Color4b(18, 18, 24, 80))
-    private val backgroundColor2 by color("Background Color 2", Color4b(28, 28, 36, 0))
+    private val backgroundColor by color("Bg", Color4b(0, 0, 0, 220))
+    private val backgroundColor2 by color("Bg2", Color4b(0, 0, 0, 220))
     private val backgroundShade by color("Bar Shade", Color4b(40, 40, 48, 255))
-    private val radius by int("Radius", 8, 0..20)
+    private val radius by int("Corner", 0, 0..20)
 
     private val border by boolean("Border", false)
     private val borderColor by color("Border Color", Color4b(0, 0, 0, 160))
@@ -81,8 +82,8 @@ init { enabled = true }
 
     /* ============================= 内部状态 ============================= */
 
-    private val EDGE = 8f
-    private val PAD = 6f
+    private val EDGE = 6f
+    private val PAD = 5f
     private val hpFormat = DecimalFormat("0.0")
 
     private var destinationY = 4f
@@ -299,7 +300,7 @@ init { enabled = true }
         val ts = (fontSize / 9f) * s
 
         val health = (if (!inWorld) 0f else target.health).coerceAtMost(target.maxHealth)
-        val healthText = hpFormat.format(health.toDouble())
+        val healthText = health.toInt().toString()
         val nameW = textW(font, name, ts)
         val hpTextW = textW(font, healthText, ts)
         val healthBarW = maxOf(nameW + 28f * s - hpTextW, 70f * s)
@@ -312,7 +313,7 @@ init { enabled = true }
         val hurtTime = (if (target.hurtTime == 0) 0f else target.hurtTime - tickDelta) * 0.5f
         val face = 28f * s
         val faceOff = hurtTime / 2f
-        val panelW = EDGE + face + PAD + healthBarW + PAD + hpTextW + EDGE
+        val panelW = EDGE + face + PAD + maxOf(nameW, 100f * s) + PAD + hpTextW + 84f * s + EDGE
         val panelH = face + EDGE * 2
         panelHeight = panelH
 
@@ -395,33 +396,50 @@ init { enabled = true }
             // 名称
             val textX = x + EDGE + face + PAD
             val nameY = y + EDGE + 2f * s
-            ctx.drawTextAligned(font, "Name:", textX, nameY, textColor.alpha(200), ts * 0.9f, textShadow)
-            val labelW = textW(font, "Name:", ts * 0.9f)
-            ctx.drawTextAligned(
-                font, name,
-                textX + labelW + 3f * s, nameY,
-                accent.alpha(255), ts, textShadow,
-            )
+            // 官方没有 "Name:" 前缀，名字直接显示
+            ctx.drawTextAligned(font, name, textX, nameY, textColor.alpha(255), ts, textShadow)
 
-            // 血条
-            val barX = textX
-            val barH = 5f * s
-            val barY = y + EDGE + face - barH - 2f * s
-            ctx.drawRoundedRect(barX, barY, barX + healthBarW, barY + barH, 2.5f * s, backgroundShade)
-            if (healthFill > 0.5f) {
-                ctx.drawRoundedRect(
-                    barX, barY, barX + healthFill, barY + barH, 2.5f * s,
-                    accent.alpha(255),
-                )
+            // 血量 + 护甲（官方放在头像右侧下方）
+            val statY = nameY + 15f * s
+            val statText = healthText + "   " + target.armorValue
+            ctx.drawTextAligned(font, statText, textX, statY, textColor.alpha(220), ts * 0.95f, textShadow)
+
+            // 装备四件（头盔→胸甲→护腿→靴子），右侧排列，带竖向耐久条
+            run {
+                val slot = 16f * s
+                val gap = 3f * s
+                var ax = x + panelW - EDGE - (slot + gap) * 4f + gap
+                val ay = (y + EDGE).roundToInt()
+                for (stack in target.armorItems.reversed()) {
+                    if (!stack.isEmpty) {
+                        ctx.item(stack, ax.roundToInt(), ay)
+                        if (stack.isDamageableItem) {
+                            val remain = 1f - stack.damageValue.toFloat() / stack.maxDamage.toFloat().coerceAtLeast(1f)
+                            if (remain < 0.999f) {
+                                val bx = (ax + slot + 1f).roundToInt()
+                                val top = ay + 2
+                                val bottom = ay + (slot - 2f).roundToInt()
+                                val h = ((bottom - top) * remain).roundToInt().coerceAtLeast(1)
+                                ctx.fill(bx, bottom - h, bx + 1, bottom, 0xFF4C9BFF.toInt())
+                            }
+                        }
+                    }
+                    ax += slot + gap
+                }
             }
 
-            // 血量数字（与血条垂直居中对齐）
-            val hpY = barY + (barH - 9f * ts) / 2f
-            ctx.drawTextAligned(
-                font, healthText,
-                barX + healthBarW + 4f * s, hpY,
-                accent.alpha(255), ts, textShadow,
-            )
+            // 底部血条：横跨整个面板、纯红
+            val barH = 4f * s
+            val barY = y + panelH - barH
+            val ratio = (health / target.maxHealth.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+            val fillW = panelW * ratio
+            if (fillW > 0.5f) {
+                ctx.fill(
+                    x.roundToInt(), barY.roundToInt(),
+                    (x + fillW).roundToInt(), (barY + barH).roundToInt(),
+                    0xFFFF3333.toInt(),
+                )
+            }
         }
 
         renderParticles()

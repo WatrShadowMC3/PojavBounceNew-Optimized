@@ -53,6 +53,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleDynamicIsla
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleNotifications
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeModernTargetInfo
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeNotification
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleMusicPlayer
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeWatermark
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAimbot
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoLeave
@@ -658,7 +659,6 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleFreeLook,
             ModuleFullBright,
             ModuleHoleESP,
-            ModuleHud,
             ModuleHats,
             ModuleItemESP,
             ModuleItemTags,
@@ -691,11 +691,10 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleDebug,
             ModuleZoom,
             ModuleArrayList,
-            ModuleDynamicIsland,
             ModuleNotifications,
             ModuleSolsticeModernTargetInfo,
             ModuleSolsticeNotification,
-            ModuleSolsticeWatermark,
+            ModuleMusicPlayer,
             ModuleItemChams,
             ModuleCrystalView,
             ModuleSkinChanger,
