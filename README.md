@@ -106,7 +106,7 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 
 - [CCBlueX/LiquidBounce](https://github.com/CCBlueX/LiquidBounce) —— 上游客户端
 - [Seagdo2/PojavBounceNew](https://github.com/Seagdo2/PojavBounceNew) —— Android 移植版
-- **Rain** —— 音乐播放模块（Music Player，MIT 协议），本项目在其基础上适配了原生音频后端
+- [zxz4255/Pojavbouncenew-Nextgen](https://github.com/zxz4255/Pojavbouncenew-Nextgen) —— Android 原生音频解码与输出栈（音乐播放模块的底层实现）
 
 ## 许可证
 
