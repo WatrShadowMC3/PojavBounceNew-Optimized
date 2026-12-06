@@ -97,10 +97,16 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 
 第 3 步的原因：用脚本重写 jar 会导致嵌套 jar 在 Fabric 提取时失败并被静默跳过，启动时报 `NoClassDefFoundError: okio/FileSystem`。
 
+## 作者
+
+- GitHub：[@WatrShadowMC](https://github.com/WatrShadowMC)
+- Bilibili：**WatrShadowMC**（与 GitHub 同名，可直接搜索）
+
 ## 致谢
 
 - [CCBlueX/LiquidBounce](https://github.com/CCBlueX/LiquidBounce) —— 上游客户端
 - [Seagdo2/PojavBounceNew](https://github.com/Seagdo2/PojavBounceNew) —— Android 移植版
+- **Rain** —— 音乐播放模块（Music Player，MIT 协议），本项目在其基础上适配了原生音频后端
 
 ## 许可证
 

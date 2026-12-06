@@ -6,6 +6,8 @@ package net.ccbluex.liquidbounce.features.module.modules.render
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.render.clickgui.ClickGuiPalette
+import net.ccbluex.liquidbounce.render.clickgui.GuiRender2D
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.drawRoundedRect
@@ -20,6 +22,11 @@ object ModuleSolsticeWatermark : ClientModule(
     ModuleCategories.RENDER,
     aliases = listOf("Watermark", "SolsticeWM"),
 ) {
+
+    init {
+        // 左上角水印功能已移除，模块不再出现在列表里；保持关闭避免任何残留绘制。
+        enabled = false
+    }
     init { enabled = true }
 
     private enum class Style(override val tag: String) : Tagged {
