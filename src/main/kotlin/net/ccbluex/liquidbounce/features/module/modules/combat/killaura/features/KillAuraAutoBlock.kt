@@ -42,6 +42,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParame
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
+import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.network.releaseUsingItemInTickLoop
 import net.ccbluex.liquidbounce.utils.network.sendHeldItemChange
 import net.ccbluex.liquidbounce.utils.network.sendSwapItemWithOffhand
@@ -74,6 +75,8 @@ import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.HitResult
 import kotlin.jvm.optionals.getOrNull
+import kotlin.math.abs
+import kotlin.math.acos
 
 object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", false) {
 
@@ -136,11 +139,14 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
     /**
      * 预测格挡：不等对手真的打出伤害，提前进入格挡状态。
      *
-     * - Off       关闭
-     * - Swing     对手挥砍动画出现时（攻击包已发出）
-     * - Cooldown  对手攻击冷却就绪，随时可能出手
-     * - Layered   上面两个任一命中
-     * - Range     只要对手在预测范围内就保持格挡
+     * 1.8 协议没有攻击冷却条，原来的 `Cooldown` 永远为 false；这里改成面向 1.8 的启发式：
+     *  - `Range`：进 Range + 对手正朝向我们，提前举盾（常见头瞄/追砍场景）。
+     *  - `Swing`：挥砍动画 + 距离贴脸；高 ping 下可以前推几 tick，覆盖攻击包还在路上的窗口。
+     *  - `Cooldown`：仅 1.9+ 协议使用；1.8 下自动退化成 Range + 挥砍。
+     *  - `Layered`：Range / Swing / Cooldown / 逼近速度 / 转身速率 / 贴身距离任一命中。
+     *  - `Always`：进入 PredictRange 就持续格挡，防中概率最高，但会压自己的 CPS。
+     *
+     * 防漏检：任何一次命中都会把保持窗口往后续，期间就算动画消失也继续格挡。
      */
     private val predictMode by enumChoice("PredictMode", PredictMode.LAYERED)
     private val predictRange by float("PredictRange", 4.5f, 1f..8f, "blocks")
@@ -148,10 +154,31 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
     private val predictSwingHold by int("PredictSwingHold", 4, 1..10)
     private val predictHold by int("PredictHold", 3, 1..20)
 
+    /** 1.8 没有冷却条，自动退化成 Range+Swing；其他版本仍用真实攻击强度 */
+    private val predict1_8ByRange by boolean("Predict1_8ByRange", true)
+    /** 挥砍后保持窗口；默认 6 tick 比原 4 tick 更适配 200ms+ ping */
+    private val predictSwingWindow by int("PredictSwingWindow", 6, 2..16, "ticks")
+    /** 对手贴身到这个距离就直接举盾 */
+    private val predictCloseRange by float("PredictCloseRange", 2.8f, 1f..5f, "blocks")
+    /** 对手距离比上一 tick 缩短超过这个值，判定为正在扑上来 */
+    private val predictApproachSpeed by float("PredictApproachSpeed", 0.08f, 0.02f..0.5f, "blocks/tick")
+    /** 对手转身速度突然变快，多半是准备出手 */
+    private val predictTurnSpeed by float("PredictTurnSpeed", 12f, 4f..45f, "deg/tick")
+    /** 对手朝向夹角阈值，避免他背对我们还一直举盾 */
+    private val predictFacingAngle by float("PredictFacingAngle", 70f, 15f..180f, "deg")
+    /** Range 判定后至少保持多久 */
+    private val predictRangeHold by int("PredictRangeHold", 4, 1..20, "ticks")
+
     private var predictHoldUntilTick = 0L
+
+    private var trackedTarget: Player? = null
+    private var lastTargetDistance = Double.NaN
+    private var lastTargetYaw = 0f
 
     private fun isAboutToBeAttacked(): Boolean {
         if (blockMode != BlockMode.PREDICT) {
+            trackedTarget = null
+            lastTargetDistance = Double.NaN
             return false
         }
 
@@ -160,39 +187,88 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             return true
         }
 
+        val usingOldCombat = predict1_8ByRange && isOlderThanOrEqual1_8
+        var triggered = false
+
         for (target in targetTracker.targets()) {
-            if (player.squaredBoxedDistanceTo(target) > predictRange.sq()) {
+            val playerTarget = target as? Player ?: continue
+            val dist = player.distanceTo(target)
+            if (dist > predictRange) {
                 continue
             }
 
+            val close = dist <= predictCloseRange
+
+            // 只把“正朝我们看的对手”算作威胁；背对我们/看队友时不过度举盾
+            val toUs = player.position().subtract(target.position())
+            val facingDelta = Math.toDegrees(acos(
+                target.rotation.directionVector.normalize().dot(toUs.normalize())
+                    .toDouble().coerceIn(-1.0, 1.0)
+            )).toFloat()
+            val facingUs = facingDelta <= predictFacingAngle || close
+
             val swinging = target.getSwingAnimation(0f) > 0f
-            val cooldownReady = (target as? Player)
-                ?.getAttackStrengthScale(0.5f)
-                ?.let { it >= predictCooldown } ?: false
+            val cooldownReady = if (usingOldCombat) {
+                // 1.8 无冷却：由 Range + 挥砍替代，保证不会永远 false
+                close || facingUs
+            } else {
+                playerTarget.getAttackStrengthScale(0.5f) >= predictCooldown
+            }
+
+            val approaching = if (trackedTarget === playerTarget && !lastTargetDistance.isNaN()) {
+                lastTargetDistance - dist.toDouble() >= predictApproachSpeed.toDouble()
+            } else {
+                false
+            }
+
+            val turnSpeed = if (trackedTarget === playerTarget) {
+                abs(net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference(playerTarget.yRot, lastTargetYaw))
+            } else {
+                0f
+            }
+            val turningFast = turnSpeed >= predictTurnSpeed
+
+            trackedTarget = playerTarget
+            lastTargetDistance = dist.toDouble()
+            lastTargetYaw = playerTarget.yRot
 
             val detected = when (predictMode) {
+                PredictMode.ALWAYS -> true
+                PredictMode.RANGE -> facingUs
                 PredictMode.SWING -> swinging
                 PredictMode.COOLDOWN -> cooldownReady
-                PredictMode.LAYERED -> swinging || cooldownReady
+                PredictMode.LAYERED -> swinging || cooldownReady || approaching || turningFast || close
             }
 
             if (!detected) {
                 continue
             }
 
-            val window = if (swinging) {
-                maxOf(predictHold, predictSwingHold).toLong()
-            } else {
-                predictHold.toLong()
+            val window = when {
+                swinging -> maxOf(predictSwingHold, predictSwingWindow).toLong()
+                predictMode == PredictMode.ALWAYS || close || facingUs -> maxOf(predictHold, predictRangeHold).toLong()
+                else -> predictHold.toLong()
             }
             predictHoldUntilTick = now + window
-            return true
+            triggered = true
+            debugParameter("Predict") {
+                "mode=$predictMode dist=${"%.2f".format(dist)} " +
+                    "facing=${"%.0f".format(facingDelta)} swing=$swinging " +
+                    "cooldown=$cooldownReady approach=$approaching turn=${"%.0f".format(turnSpeed)}"
+            }
+            break
         }
 
-        return false
+        if (!triggered) {
+            trackedTarget = null
+            lastTargetDistance = Double.NaN
+        }
+        return triggered
     }
 
     enum class PredictMode(override val tag: String) : Tagged {
+        ALWAYS("Always"),
+        RANGE("Range"),
         SWING("Swing"),
         COOLDOWN("Cooldown"),
         LAYERED("Layered"),

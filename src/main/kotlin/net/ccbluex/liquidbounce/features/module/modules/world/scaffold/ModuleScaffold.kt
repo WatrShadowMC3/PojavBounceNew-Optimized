@@ -471,11 +471,17 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     ) { event ->
         if (forceSneak > 0) {
             event.sneak = true
-            forceSneak--
+            // Legit 下 forceSneak 不再每 tick 递减（原本 1..N tick 递减正好形成
+            // “按 0.05 秒又松”的抖动节奏）；由 Legit Eagle 自己决定蹲起。
+            if (technique.activeMode !== ScaffoldLegitTechnique) {
+                forceSneak--
+            }
         }
 
         // Ledge feature - AutoJump and AutoSneak
-        if (ledge) {
+        // Legit 下完全交给 Legit Eagle 处理蹲起；Ledge 的 sneakTime 递减逻辑
+        // 会造成“按一下又松”的抖动，这里直接跳过。
+        if (ledge && technique.activeMode !== ScaffoldLegitTechnique) {
             val technique = activeTechnique
 
             val ledgeAction = ledge(

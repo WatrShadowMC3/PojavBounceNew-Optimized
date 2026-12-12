@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.utils.asRefreshable
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldNormalTechnique
 import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
@@ -50,6 +51,13 @@ object ScaffoldEagleFeature : ToggleableValueGroup(ScaffoldNormalTechnique, "Eag
         }
 
     fun shouldEagle(input: DirectionalInput): Boolean {
+        // 只有当前技术是 Normal 时，这套 Eagle 才允许接管蹲起。
+        // 否则切到 Legit/GodBridge 后它仍会按 EdgeDistance(0.4~0.7) 触发，
+        // 表现为“没到边缘就频繁蹲”。
+        if (ModuleScaffold.technique.activeMode !== ScaffoldNormalTechnique) {
+            return false
+        }
+
         if (ScaffoldDownFeature.shouldFallOffBlock()) {
             return false
         }

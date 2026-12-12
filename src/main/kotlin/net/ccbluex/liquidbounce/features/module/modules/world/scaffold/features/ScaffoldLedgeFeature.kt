@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features
 
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldLegitTechnique
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.client.player
@@ -45,6 +46,11 @@ fun ledge(
     rotation: Rotation,
     extension: ScaffoldLedgeExtension? = null
 ): LedgeAction {
+    // Legit 技术有自己的 Eagle 蹲起逻辑，Ledge 再插一脚就会变成“没到边缘也频繁蹲”
+    if (ModuleScaffold.technique.activeMode === ScaffoldLegitTechnique) {
+        return extension?.ledge(target = target, rotation = rotation) ?: LedgeAction.NO_LEDGE
+    }
+
     if (player.isCloseToEdge()) {
         val ticks = ModuleScaffold.ScaffoldRotationValueGroup.calculateTicks(rotation)
 

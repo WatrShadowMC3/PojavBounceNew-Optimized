@@ -48,13 +48,17 @@ object ScaffoldLegitTechnique : ScaffoldTechnique("Legit") {
      * placements and drop the player. Off by default so the mode never withholds
      * a placement it should have made.
      */
-    private val pacingEnabled by boolean("Pacing", false)
+    /** 放置节奏：每块之间的间隔随机，避免被统计出固定 CPS */
+    private val pacingEnabled by boolean("Pacing", true)
 
-    /** Hard ceiling on placements per second; 20 effectively means "no limit". */
-    private val maxCps by int("MaxCPS", 16, 1..20)
+    /** CPS 上限区间：每块随机取一个，20 基本等于不限速 */
+    private val maxCps by intRange("CPS", 12..18, 1..20)
 
-    /** Extra random delay on top of the CPS ceiling, only when the player is safe. */
-    private val jitter by int("Jitter", 15, 0..200, "ms")
+    /** 额外随机延迟区间（ms），叠加在 CPS 间隔上 */
+    private val jitter by intRange("Jitter", 6..45, 0..200, "ms")
+
+    /** 连续两块都放同一面时，概率性多等一拍，打断规律 */
+    private val skipChance by float("SkipChance", 0.12f, 0f..0.5f)
 
     /** Skip all pacing while the player is falling / has no ground under them. */
     private val safetyFirst by boolean("SafetyFirst", true)
@@ -78,9 +82,13 @@ object ScaffoldLegitTechnique : ScaffoldTechnique("Legit") {
         target?.let { mc.player?.rotation }
 
     private fun pacingDelay(): Long {
-        val cpsFloor = 1000L / maxCps.coerceAtLeast(1)
-        val extra = if (jitter <= 0) 0L else Random.nextLong(0L, jitter.toLong() + 1L)
-        return cpsFloor + extra
+        val cpsFloor = 1000L / maxCps.random().coerceAtLeast(1)
+        val (low, high) = jitter.first to jitter.last
+        val extra = if (high <= low) 0L else Random.nextLong(low.toLong(), high.toLong() + 1L)
+        val skip = if (skipChance > 0f && Random.nextFloat() < skipChance) {
+            Random.nextLong(20L, 60L)
+        } else 0L
+        return cpsFloor + extra + skip
     }
 
     /** True when the block below the player is not solid, i.e. a missed placement means falling. */
