@@ -28,6 +28,10 @@ import java.awt.Font
 
 internal object FontCharacterSet {
 
+    // PojavBounceNew (Android): 与 LiquidBounce.ANDROID_BUILD 等值的编译期常量
+    // const 基本类型会被内联，不会引入初始化顺序问题
+    private const val ANDROID_BUILD = true
+
     private const val COMMON_HAN_RESOURCE = "/resources/liquidbounce/font/common_zh_cn.txt"
     private const val COMMON_HAN_COUNT = 3500
 
@@ -36,17 +40,25 @@ internal object FontCharacterSet {
         addRange(0x0020..0x007E) // Basic Latin, printable characters
         addRange(0x00A0..0x024F) // Latin-1 Supplement and Latin Extended-A/B
         addRange(0x0300..0x036F) // Combining Diacritical Marks
-        addRange(0x0370..0x03FF) // Greek and Coptic
-        addRange(0x0400..0x052F) // Cyrillic and Cyrillic Supplement
-        addRange(0x1E00..0x1EFF) // Latin Extended Additional
+        if (!ANDROID_BUILD) {
+            addRange(0x0370..0x03FF) // Greek and Coptic
+            addRange(0x0400..0x052F) // Cyrillic and Cyrillic Supplement
+            addRange(0x1E00..0x1EFF) // Latin Extended Additional
+        }
         addRange(0x2000..0x206F) // General Punctuation
         addRange(0x20A0..0x20CF) // Currency Symbols
 
         // Japanese syllabaries and punctuation. Han glyphs are warmed separately.
         addRange(0x3000..0x303F) // CJK Symbols and Punctuation
-        addRange(0x3040..0x30FF) // Hiragana and Katakana
-        addRange(0x31F0..0x31FF) // Katakana Phonetic Extensions
-        addRange(0xFF65..0xFF9F) // Halfwidth Katakana
+
+        // PojavBounceNew (Android): 启动提速——假名/西里尔/希腊/拉丁扩展附加
+        // 不再预生成（约 970 字形 × 每个样式），首次用到时由动态页兜底，
+        // 中文用户几乎不会碰到这批字符。
+        if (!ANDROID_BUILD) {
+            addRange(0x3040..0x30FF) // Hiragana and Katakana
+            addRange(0x31F0..0x31FF) // Katakana Phonetic Extensions
+            addRange(0xFF65..0xFF9F) // Halfwidth Katakana
+        }
 
         add(0xFFFD) // Replacement Character
     }.toIntArray().apply(IntArray::sort)

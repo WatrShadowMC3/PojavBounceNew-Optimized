@@ -353,6 +353,8 @@ object LiquidBounce : EventListener {
             if (!ApiConfig.isSkipping) {
                 requestApi()
             }
+            // PojavBounceNew (Android): 账号恢复涉及网络登录（约 2-3 秒），
+            // 改为后台执行，不再阻塞初始化序列；配置加载会另行读账号文件。
             launch {
                 restoreClientAccount()
             }

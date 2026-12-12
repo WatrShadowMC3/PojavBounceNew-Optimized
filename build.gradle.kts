@@ -268,8 +268,17 @@ dependencies {
     jij(libs.ktor.serialization.gson)
 
     // Machine Learning
-    jij(libs.djl.api)
-    jij(libs.djl.pytorch)
+    // PojavBounceNew (Android): DJL/PyTorch 共 140MB（libdjl_torch.so 单文件 140MB）。
+    // 编译仍需要 DJL API（deeplearn 包直接引用），改为 compileOnly：只参与编译，
+    // 不打进 jar。Android 启动路径本来就跳过深度学习引擎（taskManager=null），
+    // AiAngleSmooth 运行时判 isInitialized 永为 false，安全。
+    compileOnly(libs.djl.api)
+    compileOnly(libs.djl.pytorch)
+
+    // PojavBounceNew (Android): compileOnly 的 DJL 会被 addResolvedDependencies
+    // 复制进 jij/include 而打进 jar（libdjl_torch.so 占 140MB）。Android 启动
+    // 路径 taskManager=null，引擎不会被加载，运行时安全。
+    // （此排除由下面 addResolvedDependencies 调用改为显式处理）
 
     // HTTP library
     jij(libs.bundles.okhttp)
@@ -297,7 +306,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-addResolvedDependencies(jij, "compileOnly", "include", "api")
+// PojavBounceNew (Android): DJL 编译需要但绝不打包（libdjl_torch.so 140MB）
+val djlModules = setOf("djl-api", "pytorch-engine", "djl-zero", "model-zoo")
+addResolvedDependencies(jij, "compileOnly", "include", "api") { it.name !in djlModules }
 
 tasks.processResources {
     // PojavBounceNew (Android): 禁用前端 Theme 构建 (原生 ClickGUI)
