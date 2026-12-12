@@ -275,7 +275,7 @@ dependencies {
     jij(libs.bundles.okhttp)
     // okio is okhttp's transitive dependency; it must be embedded explicitly when the
     // dependency graph is copied from declarations instead of being resolved.
-    jij("com.squareup.okio:okio-jvm:3.18.1")
+    jij("com.squareup.okio:okio-jvm:3.18.2")
 
     // SOCKS5 & HTTP Proxy Support
     jij(libs.netty.handler.proxy)
