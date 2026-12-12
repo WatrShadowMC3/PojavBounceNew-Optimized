@@ -38,6 +38,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.autoclicker.Modul
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraAutoBlock;
 import net.ccbluex.liquidbounce.features.module.modules.exploit.ModuleMultiActions;
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleMiddleClickAction;
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleTelly;
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoBreak;
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleNoBlockInteract;
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleReach;
@@ -459,6 +460,13 @@ public abstract class MixinMinecraft {
                 ModuleNoBlockInteract.INSTANCE.shouldSneak(blockHitResult)) {
 
             ModuleNoBlockInteract.INSTANCE.startSneaking();
+            ci.cancel();
+            return;
+        }
+
+        // The telly owns the block placement while it is armed or running, so the held button must not place
+        // anything by itself.
+        if (ModuleTelly.INSTANCE.shouldSuppressBlockInteract()) {
             ci.cancel();
         }
     }

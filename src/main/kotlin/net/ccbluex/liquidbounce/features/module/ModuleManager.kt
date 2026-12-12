@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.objects.ObjectRBTreeSet
 import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap
 import gp.pro.GpBootstrap
 import gp.pro.ModuleArmorBreak
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleTelly
 import gp.pro.ModuleAutoCloseChest
 import gp.pro.ModuleBlockRate
 import gp.pro.ModuleDelayBlink
@@ -33,7 +34,7 @@ import gp.pro.ModuleNoGui
 import gp.pro.ModuleSaveArmor
 import gp.pro.ModuleTargetFilter
 import gp.pro.ModuleTurning
-import gp.pro.ModuleViaPacketFix
+import gp.pro.ModuleViaPacketFixPlus
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.autoconfig.AutoConfig
 import net.ccbluex.liquidbounce.config.types.VALUE_NAME_ORDER
@@ -164,6 +165,7 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleTridentBo
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleVehicleBoost
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleVehicleControl
 import net.ccbluex.liquidbounce.features.module.modules.movement.autododge.ModuleAutoDodge
+import net.ccbluex.liquidbounce.features.module.modules.movement.bowfly.ModuleBowFly
 import net.ccbluex.liquidbounce.features.module.modules.movement.elytrafly.ModuleElytraFly
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.ModuleFly
 import net.ccbluex.liquidbounce.features.module.modules.movement.highjump.ModuleHighJump
@@ -226,6 +228,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeLook
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFullBright
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHoleESP
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHudInfo
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemChams
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemESP
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemTags
@@ -579,6 +582,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleAvoidHazards,
             ModuleBlockBounce,
             ModuleBlockWalk,
+            ModuleBowFly,
             ModuleElytraRecast,
             ModuleElytraFly,
             ModuleFly,
@@ -694,6 +698,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleNotifications,
             ModuleSolsticeModernTargetInfo,
             ModuleSolsticeNotification,
+            ModuleHudInfo,
             ModuleMusicPlayer,
             ModuleItemChams,
             ModuleCrystalView,
@@ -737,13 +742,14 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
 
             // GP Pro (Add+)
             ModuleArmorBreak,
+            ModuleTelly,
             ModuleMoreDamage,
             ModuleGapple,
             ModuleTurning,
             ModuleNoEsc,
             ModuleSaveArmor,
             ModuleAutoCloseChest,
-            ModuleViaPacketFix,
+            ModuleViaPacketFixPlus,
             ModuleBlockRate,
             ModuleFireballCheck,
             ModuleKillEffect,

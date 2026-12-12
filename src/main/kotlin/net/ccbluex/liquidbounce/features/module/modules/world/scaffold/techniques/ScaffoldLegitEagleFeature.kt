@@ -46,10 +46,27 @@ object ScaffoldLegitEagleFeature : ToggleableValueGroup(ScaffoldLegitTechnique, 
     /** Skip sneaking for the tick right after a placement, so movement stays smooth. */
     private val pauseAfterPlace by boolean("PauseAfterPlace", true)
 
+    /** 离开边缘后保持蹲的随机 tick 区间（0..0 = 原版，立刻起立） */
+    /** 贴边时随机保持蹲的 tick 区间（只在刚贴边那一 tick 抽一次） */
+    private val sneakTicks by intRange("SneakTicks", 2..5, 1..12, "ticks")
+
+    private val releaseDelay by intRange("ReleaseDelay", 0..2, 0..5, "ticks")
+
+    /** 可选：贴边判定边距的随机偏移（0 关闭） */
+    private val edgeJitter by float("EdgeJitter", 0f, 0f..0.05f, "blocks")
+
     private var placedBlocks = 0
+
+    // 随机保持：只在“刚贴边”那一 tick 抽一次时长，期间不重置（不会抖动）
+    private var holdUntilTick = -1L
+    private var releaseAtTick = -1L
+    private var edgeActive = false
 
     override fun onEnabled() {
         placedBlocks = 0
+        holdUntilTick = -1L
+        releaseAtTick = -1L
+        edgeActive = false
         super.onEnabled()
     }
 
@@ -63,14 +80,69 @@ object ScaffoldLegitEagleFeature : ToggleableValueGroup(ScaffoldLegitTechnique, 
         if (ModuleScaffold.technique.activeMode !== ScaffoldLegitTechnique) return false
 
         val player = player
-        if (!player.onGround()) return false
+        if (!player.onGround()) {
+            holdUntilTick = -1L
+            releaseAtTick = -1L
+            edgeActive = false
+            return false
+        }
         if (player.abilities.flying) return false
+
+        // 正在蹲的状态中：任何条件都不打断（包括 PauseAfterPlace / 手里没方块），
+        // 只有状态机走到“保持时长耗尽 + 延迟耗尽”才允许起立。
+        if (edgeActive) {
+            val nowHeld = player.tickCount.toLong()
+            val atEdgeStill = player.isCloseToEdge(
+                input,
+                edgeDistance.toDouble() +
+                    (if (edgeJitter > 0f) kotlin.random.Random.nextDouble(
+                        -edgeJitter.toDouble(), edgeJitter.toDouble()
+                    ) else 0.0)
+            )
+
+            if (atEdgeStill) {
+                return true
+            }
+
+            if (nowHeld < holdUntilTick) {
+                return true
+            }
+            if (releaseAtTick < 0L) {
+                releaseAtTick = nowHeld + releaseDelay.random()
+            }
+            if (nowHeld < releaseAtTick) {
+                return true
+            }
+
+            edgeActive = false
+            holdUntilTick = -1L
+            releaseAtTick = -1L
+            // 起立后若 PauseAfterPlace 开启，则本 tick 之后的一 tick 内不再开始新蹲
+            if (pauseAfterPlace) placedBlocks = 1
+            return false
+        }
+
         if (pauseAfterPlace && placedBlocks > 0) {
             placedBlocks = 0
             return false
         }
         if (requireBlockInHand && !hasPlaceableBlockInHand()) return false
-        return player.isCloseToEdge(input, edgeDistance.toDouble())
+
+        val now = player.tickCount.toLong()
+
+        // 开始一次新的蹲：抽随机保持时长
+        val margin = edgeDistance.toDouble() +
+            (if (edgeJitter > 0f) kotlin.random.Random.nextDouble(
+                -edgeJitter.toDouble(), edgeJitter.toDouble()
+            ) else 0.0)
+        if (player.isCloseToEdge(input, margin)) {
+            edgeActive = true
+            releaseAtTick = -1L
+            holdUntilTick = now + sneakTicks.random()
+            return true
+        }
+
+        return false
     }
 
     private fun hasPlaceableBlockInHand(): Boolean {

@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerSafeWalkEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldNormalTechnique
 import net.ccbluex.liquidbounce.utils.block.canStandOn
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
@@ -42,7 +43,9 @@ object ScaffoldDownFeature : ToggleableValueGroup(ScaffoldNormalTechnique, "Down
     }
 
     val shouldGoDown: Boolean
-        get() = enabled && mc.options.keyShift.isDown
+        get() = enabled &&
+            ModuleScaffold.technique.activeMode === ScaffoldNormalTechnique &&
+            mc.options.keyShift.isDown
 
     /**
      * When we are using the down scaffold, we want to jump down on the next block in some situations

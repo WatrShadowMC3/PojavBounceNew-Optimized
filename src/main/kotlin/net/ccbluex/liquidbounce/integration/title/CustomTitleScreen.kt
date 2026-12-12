@@ -235,6 +235,9 @@ class CustomTitleScreen : Screen(Component.literal("LiquidBounce")) {
 
         // 【NEW】LiquidBounce 标识移至右上角 (原左下角)
         ctx.text(font, "LiquidBounce", width - font.width("LiquidBounce") - 4, 4, TEXT_SMALL, false)
+
+        // ======== 【NEW】账号管理器按钮 (右上方偏下, 高度≈1.5倍大按钮, 长度更短) ========
+        drawAccountButton(ctx, mouseX, mouseY)
     }
 
     // ==================== 交互 ====================
@@ -248,6 +251,13 @@ class CustomTitleScreen : Screen(Component.literal("LiquidBounce")) {
 
         // 【NEW】点击判定与渲染共用同一份自适应几何, 缩放后依然精确
         val layout = computeLayout()
+
+        // 【NEW】账号管理器按钮
+        val (ax, ay, aw, ah) = accountButtonRect()
+        if (mx in ax..(ax + aw) && my in ay..(ay + ah)) {
+            Minecraft.getInstance().gui.setScreen(AccountManagerScreen(this))
+            return true
+        }
 
         // 大按钮
         for ((i, btn) in BIG_BTNS.withIndex()) {
@@ -374,6 +384,34 @@ class CustomTitleScreen : Screen(Component.literal("LiquidBounce")) {
     }
 
     // ==================== 圆角矩形 (对齐 ThemeMod) ====================
+
+    /** 【NEW】账号管理器按钮几何 (渲染与点击共用) */
+    private fun accountButtonRect(): IntArray {
+        val h = (BTN_H * 1.5f).roundToInt()
+        val w = 220
+        val x = width - w - 40
+        val y = 30
+        return intArrayOf(x, y, w, h)
+    }
+
+    private fun drawAccountButton(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        val font = font
+        val (ax, ay, aw, ah) = accountButtonRect()
+        val hovered = mouseX in ax..(ax + aw) && mouseY in ay..(ay + ah)
+        fillRounded(ctx, ax, ay, ax + aw, ay + ah, 6, if (hovered) BUTTON_HOVER else BUTTON_BG)
+
+        // 左侧: 当前玩家皮肤头像
+        val faceSz = ah - 14
+        drawAccountHead(ctx, currentSkin(), ax + 8, ay + 7, faceSz)
+
+        // 右侧: 账号名 + 游玩时间
+        val name = runCatching { Minecraft.getInstance().user.name }.getOrDefault("Player")
+        val maxNameW = aw - faceSz - 24
+        val displayName = if (font.width(name) > maxNameW) font.plainSubstrByWidth(name, maxNameW - 8) + "…" else name
+        ctx.text(font, displayName, ax + faceSz + 16, ay + (ah / 2) - 11, TEXT_MAIN, false)
+        val timeText = "本次游玩: " + SessionClock.playTimeText()
+        ctx.text(font, timeText, ax + faceSz + 16, ay + (ah / 2) + 1, TEXT_SMALL, false)
+    }
 
     private fun fillRounded(ctx: GuiGraphicsExtractor, x0: Int, y0: Int, x1: Int, y1: Int, r: Int, color: Int) {
         val w = x1 - x0
