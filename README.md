@@ -103,8 +103,16 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 
 ## 作者
 
-- GitHub：[@WatrShadowMC2](https://github.com/WatrShadowMC2)
-- Bilibili：**WatrShadowMC**（与 GitHub 同名，可直接搜索）
+- GitHub：[@WatrShadowMC3](https://github.com/WatrShadowMC3)
+- Bilibili：**WatrShadowMC**（B站账号名不带数字，可直接搜索）
+
+## 关于 GitHub 账号
+
+本项目原 GitHub 账号 `WatrShadowMC` 已被 GitHub 封禁（自动化判定，申诉通道要求手机验证且不支持中国大陆号码，未能恢复）。现仓库迁移至 `WatrShadowMC3`，维护者与前账号为同一人。
+
+- 源码与 Release 已完整迁移，内容未变
+- 后续更新都在本仓库提交
+- B站账号不变，仍可通过 B 站私信联系作者
 
 ## 致谢
 
