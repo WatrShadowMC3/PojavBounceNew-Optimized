@@ -103,7 +103,7 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 
 ## 作者
 
-- GitHub：[@WatrShadowMC](https://github.com/WatrShadowMC)
+- GitHub：[@WatrShadowMC2](https://github.com/WatrShadowMC2)
 - Bilibili：**WatrShadowMC**（与 GitHub 同名，可直接搜索）
 
 ## 致谢
