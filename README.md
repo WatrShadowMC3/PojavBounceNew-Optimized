@@ -99,7 +99,7 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 
 ### Telly
 
-`Add+` 分类下的 `Telly` 模块不是本仓库原创：脚本代码由社区作者私下提供（上游为 RavenBS-Plus-Plus 的 `BSLegitTellyFix` / Epsilon API），本仓库仅做工程整合。
+`Add+` 分类下的 `Telly` 模块不是本仓库原创：脚本代码由社区作者**原创**并私下提供，本仓库仅做工程整合。
 
 ## 作者
 
@@ -111,7 +111,7 @@ Cannot mutate content repository descriptor 'LoomLocalRemappedMods' after reposi
 - [CCBlueX/LiquidBounce](https://github.com/CCBlueX/LiquidBounce) —— 上游客户端
 - [Seagdo2/PojavBounceNew](https://github.com/Seagdo2/PojavBounceNew) —— Android 移植版
 - [zxz4255/Pojavbouncenew-Nextgen](https://github.com/zxz4255/Pojavbouncenew-Nextgen) —— Android 原生音频解码与输出栈（音乐播放模块的底层实现）
-- **Telly（搭路）模块** —— 脚本本体由社区作者私下提供（未公开发布），其上游基于 RavenBS-Plus-Plus 的 `BSLegitTellyFix` 脚本与 Epsilon 公共 API；本仓库仅做包级整合，未参与脚本编写。如该作者要求移除，请联系后即删。
+- **Telly（搭路）模块** —— 脚本本体为社区作者**原创**，未公开发布，仅私下提供给本仓库使用；本仓库仅做工程整合，未参与脚本编写。脚本版权归原作者所有，如作者要求移除，请联系后即删。
 
 ## 许可证
 
