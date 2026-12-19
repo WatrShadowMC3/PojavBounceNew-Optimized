@@ -155,6 +155,13 @@ object WorldToScreen {
         return Line(cameraPos, relativePos.toVec3d())
     }
 
+    /**
+     * Projects the 8 corners of [box] and returns the screen-space bounding rectangle.
+     *
+     * Performance note: this is called once per ESP target per frame, so it avoids
+     * the allocations of [AABB.vertices] and per-corner [Vec3f] objects by projecting
+     * the corners inline with a single reusable vector.
+     */
     @JvmStatic
     @JvmOverloads
     fun calculateScreenRect(box: AABB, cameraPos: Vec3 = this.cachedCameraPos): Rect? {
@@ -162,13 +169,46 @@ object WorldToScreen {
         var minY = Float.POSITIVE_INFINITY
         var maxX = Float.NEGATIVE_INFINITY
         var maxY = Float.NEGATIVE_INFINITY
-        for (vertex in box.vertices) {
-            val (x, y, _) = calculateScreenPos(vertex, cameraPos) ?: continue
-            if (minX > x) minX = x
-            if (minY > y) minY = y
-            if (maxX < x) maxX = x
-            if (maxY < y) maxY = y
+
+        val m = this.projModelViewMatrix
+        val scaleFactor = mc.window.guiScale
+        val guiScaleMul = 0.5f / scaleFactor.toFloat()
+        val target = mc.gameRenderer.mainRenderTarget()
+        val sxMul = guiScaleMul * target.width
+        val syMul = guiScaleMul * target.height
+
+        // Project a single corner and update bounds; returns false if the corner is invalid (behind camera).
+        fun project(x: Double, y: Double, z: Double): Boolean {
+            val v = cacheVec4f.set(
+                (x - cameraPos.x).toFloat(),
+                (y - cameraPos.y).toFloat(),
+                (z - cameraPos.z).toFloat(),
+                1.0F
+            ).mul(m)
+
+            if (!v.x.isFinite() || !v.y.isFinite() || !v.z.isFinite() || !v.w.isFinite() || v.w <= 0.0F) {
+                return false
+            }
+
+            val invW = 1.0f / v.w
+            val sx = ((v.x / v.w) + 1.0f) * sxMul
+            val sy = ((-v.y / v.w) + 1.0f) * syMul
+
+            if (minX > sx) minX = sx
+            if (minY > sy) minY = sy
+            if (maxX < sx) maxX = sx
+            if (maxY < sy) maxY = sy
+            return true
         }
+
+        project(box.minX, box.minY, box.minZ)
+        project(box.minX, box.minY, box.maxZ)
+        project(box.minX, box.maxY, box.minZ)
+        project(box.minX, box.maxY, box.maxZ)
+        project(box.maxX, box.minY, box.minZ)
+        project(box.maxX, box.minY, box.maxZ)
+        project(box.maxX, box.maxY, box.minZ)
+        project(box.maxX, box.maxY, box.maxZ)
 
         if (maxX <= minX || maxY <= minY) return null
         return Rect(minX, minY, maxX, maxY)

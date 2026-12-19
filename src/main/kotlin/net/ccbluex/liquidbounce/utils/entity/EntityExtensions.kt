@@ -415,6 +415,13 @@ fun Position.cameraDistanceSq() = cameraPos.distanceToSqr(x(), y(), z())
 
 fun Position.cameraDistance() = sqrt(cameraDistanceSq())
 
+/**
+ * Allocation-free distance to the camera for entities.
+ *
+ * [Entity.position] allocates a new [Vec3] on every call; this reads the entity coordinates directly.
+ */
+fun Entity.cameraDistanceSq() = cameraPos.distanceToSqr(x, y, z)
+
 fun Vec3i.cameraDistanceSq() = cameraPos.distanceToSqr(x.toDouble(), y.toDouble(), z.toDouble())
 
 /**

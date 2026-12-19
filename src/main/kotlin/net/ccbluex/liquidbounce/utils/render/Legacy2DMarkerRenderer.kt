@@ -37,23 +37,41 @@ fun WorldRenderEnvironment.drawLegacy2DMarker(
         poseStack.rotate(Axis.YP.rotationDegrees(-camera.yRot()))
         poseStack.scale(-scale, -scale, scale)
 
-        drawLegacy2DRects(foregroundArgb, TOP_FOREGROUND_RECTS)
-        drawLegacy2DRects(backgroundArgb, TOP_BACKGROUND_RECTS)
+        drawLegacy2DRects(
+            foregroundArgb, TOP_FOREGROUND_RECTS,
+            backgroundArgb, TOP_BACKGROUND_RECTS,
+        )
 
         poseStack.translate(0.0, 21.0 - entityHeight * 12.0, 0.0)
 
-        drawLegacy2DRects(foregroundArgb, BOTTOM_FOREGROUND_RECTS)
-        drawLegacy2DRects(backgroundArgb, BOTTOM_BACKGROUND_RECTS)
+        drawLegacy2DRects(
+            foregroundArgb, BOTTOM_FOREGROUND_RECTS,
+            backgroundArgb, BOTTOM_BACKGROUND_RECTS,
+        )
     }
 }
 
-private fun WorldRenderEnvironment.drawLegacy2DRects(color: Int, rects: Array<Rect>) {
+/**
+ * Draws all rects in a single mesh submission instead of one per color group.
+ * ESP draws one marker per entity per frame, so cutting 4 submissions down to 2
+ * (top + bottom) removes half of the batch-collector overhead.
+ */
+private fun WorldRenderEnvironment.drawLegacy2DRects(
+    foregroundArgb: Int, foregroundRects: Array<Rect>,
+    backgroundArgb: Int, backgroundRects: Array<Rect>,
+) {
     drawCustomMesh(ClientRenderPipelines.quads(noDepthTest = true)) { pose ->
-        for (rect in rects) {
-            addVertex(pose, rect.x2, rect.y1, 0.0f).setColor(color)
-            addVertex(pose, rect.x1, rect.y1, 0.0f).setColor(color)
-            addVertex(pose, rect.x1, rect.y2, 0.0f).setColor(color)
-            addVertex(pose, rect.x2, rect.y2, 0.0f).setColor(color)
+        for (rect in backgroundRects) {
+            addVertex(pose, rect.x2, rect.y1, 0.0f).setColor(backgroundArgb)
+            addVertex(pose, rect.x1, rect.y1, 0.0f).setColor(backgroundArgb)
+            addVertex(pose, rect.x1, rect.y2, 0.0f).setColor(backgroundArgb)
+            addVertex(pose, rect.x2, rect.y2, 0.0f).setColor(backgroundArgb)
+        }
+        for (rect in foregroundRects) {
+            addVertex(pose, rect.x2, rect.y1, 0.0f).setColor(foregroundArgb)
+            addVertex(pose, rect.x1, rect.y1, 0.0f).setColor(foregroundArgb)
+            addVertex(pose, rect.x1, rect.y2, 0.0f).setColor(foregroundArgb)
+            addVertex(pose, rect.x2, rect.y2, 0.0f).setColor(foregroundArgb)
         }
     }
 }

@@ -41,7 +41,7 @@ sealed class EspMode(
         get() = modes
 
     fun shouldRender(entity: Entity?): Boolean {
-        return entity != null && entity.position().cameraDistanceSq() < ModuleESP.maximumDistance.sq()
+        return entity != null && entity.cameraDistanceSq() < ModuleESP.maximumDistance.sq()
     }
 
     sealed class BoxBased(name: String) : EspMode(name) {
