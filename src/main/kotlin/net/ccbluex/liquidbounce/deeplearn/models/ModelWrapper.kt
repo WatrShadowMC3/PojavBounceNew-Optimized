@@ -41,7 +41,9 @@ import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.deeplearn.DeepLearningEngine
 import net.ccbluex.liquidbounce.deeplearn.DeepLearningEngine.modelsFolder
+import net.ccbluex.liquidbounce.deeplearn.data.TrainingSample
 import net.ccbluex.liquidbounce.deeplearn.listener.OverlayTrainingListener
+import net.ccbluex.liquidbounce.deeplearn.native.NativeMlpModel
 import java.io.Closeable
 import java.io.InputStream
 import java.nio.file.Path
@@ -59,6 +61,28 @@ abstract class ModelWrapper<I, O>(
     val outputs: Long,
     override val parent: ModeValueGroup<*>
 ) : Mode(name), Closeable {
+
+    /**
+     * Pure-Kotlin inference model. Parses the bundled/user .params file directly,
+     * which removes the runtime dependency on the DJL PyTorch native library
+     * (libdjl_torch.so, ~140 MB) for inference. Training still requires DJL.
+     */
+    private val lazyNativeModel = lazy {
+        val lowercaseName = name.lowercase(Locale.ENGLISH)
+        val stream = javaClass.getResourceAsStream(
+            "/resources/liquidbounce/models/${lowercaseName}.params"
+        ) ?: error("Bundled model '${lowercaseName}.params' not found")
+        stream.use { stream ->
+            NativeMlpModel.parse(stream)
+        }
+    }
+    private val nativeModel: NativeMlpModel by lazyNativeModel
+
+    @Volatile
+    private var nativeModelParseable: NativeMlpModel? = null
+
+    private val activeNativeModel: NativeMlpModel
+        get() = nativeModelParseable ?: nativeModel
 
     private val lazyModel = lazy {
         Model.newInstance(name).apply {
@@ -79,9 +103,25 @@ abstract class ModelWrapper<I, O>(
 
         return lock.read {
             check(!closed) { "Model '$name' is closed" }
-            predictor.predict(input)
+
+            // Fast path: pure-Kotlin inference when the input can be encoded to
+            // a float array directly (TrainingSample based translators).
+            val asTrainingSample = input as? TrainingSample
+            if (asTrainingSample != null) {
+                val outputArray = activeNativeModel.predict(asTrainingSample.asInput)
+                @Suppress("UNCHECKED_CAST")
+                encodeOutput(outputArray) as O
+            } else {
+                predictor.predict(input)
+            }
         }
     }
+
+    /**
+     * Encodes the raw model output into the translator's output type.
+     * Default: pass the float array through (matches FloatArray output types).
+     */
+    protected open fun encodeOutput(output: FloatArray): Any = output
 
     fun train(features: FloatArray, labels: FloatArray) {
         require(DeepLearningEngine.isInitialized) { "DeepLearningEngine is not initialized" }
@@ -124,14 +164,20 @@ abstract class ModelWrapper<I, O>(
     fun load(stream: InputStream) {
         lock.write {
             check(!closed) { "Model '$name' is closed" }
-            model.load(stream)
+            // Pure-Kotlin path: parse the params file directly. This keeps inference
+            // working on platforms without the DJL PyTorch native library.
+            nativeModelParseable = NativeMlpModel.parse(stream)
         }
     }
 
     fun load(path: Path) {
         lock.write {
             check(!closed) { "Model '$name' is closed" }
-            model.load(path, "tf")
+            val paramsFile = path.toFile().listFiles { f -> f.name.endsWith(".params") }
+                ?.firstOrNull() ?: error("No .params file found in $path")
+            paramsFile.inputStream().use { stream ->
+                nativeModelParseable = NativeMlpModel.parse(stream)
+            }
         }
     }
 

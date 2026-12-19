@@ -454,7 +454,17 @@ object LiquidBounce : EventListener {
                 // resources from the internet.
                 launch("Deep Learning") { task ->
                     runCatching {
-                        DeepLearningEngine.init(task)
+                        // Inference runs on the pure-Kotlin engine (NativeMlpModel), so a missing
+                        // native DJL library must not fail the whole initialization. Only model
+                        // loading is critical.
+                        runCatching {
+                            DeepLearningEngine.init(task)
+                        }.onFailure { engineError ->
+                            logger.info(
+                                "DJL engine unavailable, falling back to native Kotlin inference.",
+                                engineError
+                            )
+                        }
                         ModelManager.load()
                         DeepLearningEngine.markInitialized()
                     }.onFailure { exception ->
@@ -481,8 +491,20 @@ object LiquidBounce : EventListener {
             }
         }
         } else {
-            // PojavBounceNew (Android): 禁用 mcef/浏览器/深度学习任务, 极简初始化
+            // PojavBounceNew (Android): 禁用 mcef/浏览器/桌面任务系统, 极简初始化
             taskManager = null
+
+            // Android inference runs on the pure-Kotlin engine (NativeMlpModel),
+            // so the DJL engine is not needed — only the model files must be parsed.
+            ioScope.launch {
+                runCatching {
+                    ModelManager.load()
+                    DeepLearningEngine.markInitialized()
+                }.onFailure { exception ->
+                    DeepLearningEngine.markUnavailable()
+                    logger.info("Failed to load models on Android.", exception)
+                }
+            }
         }
 
         // Prepare glyph manager

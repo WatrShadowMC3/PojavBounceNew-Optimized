@@ -10,7 +10,7 @@
 |------|------|------|
 | JCEF / MCEF 浏览器 | ❌ 禁用 | Android 无 Chromium Embedded Framework |
 | Discord RPC | ❌ 禁用 | 无 Android 原生库 |
-| 深度学习 (DJL) | ❌ 禁用 | PyTorch 原生库无 ARM 版本 |
+| 深度学习 (DJL) | ⚠️ 推理可用 | PyTorch 原生库无 ARM 版本；AI 转头改用纯 Kotlin 推理（NativeMlpModel），DJL 训练不可用 |
 | 浏览器版 ClickGUI | ❌ 替换 | 使用原生 Kotlin ClickGUI 替代 |
 | 浏览器版 HUD | ❌ 禁用 | 浏览器不可用 |
 | Theme 前端构建 | ❌ 禁用 | Node.js 项目无法在 Android 编译 |
