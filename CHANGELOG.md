@@ -1,0 +1,42 @@
+# 更新日志
+
+> 每次改动/新功能先记到“未发布”里；发布时再把这一节移到对应版本号下面。
+
+## 未发布（本地）
+
+### 新增
+- **自动自救（AutoRescue · 移动）**
+  - 玩家脚下连续无方块或脚下虚空时，自动开启 Freeze（冻结）
+  - `Depth`：向下扫描格数（默认 32）
+  - `Trigger`：Falling（仅下落时触发，默认）/ Always（悬空即触发）
+  - `IgnoreCreative` / `IgnoreElytra`：创造、旁观、鞘翅滑翔不触发
+  - `Notify`：触发提示
+  - 手动关闭 Freeze 后不会立刻重开，脚下恢复安全后解除抑制
+
+## v0.43.0-r4（2026-12-20）
+
+### 修复
+- **AI 转头**（KillAura · AngleSmooth · AI）：新增纯 Kotlin MLP 推理引擎 `NativeMlpModel`，直接解析 `.params` 并执行 Linear→BatchNorm→ReLU 前向推理，不再依赖 DJL/PyTorch native。Android 分支补上模型加载与初始化标记，修复一直提示「未初始化」并回退角度平滑的问题
+
+### 性能
+- **ESP 2D**：每实体约 12~23 次 GUI 元素提交合并为 1 次批量提交
+- **WorldToScreen.calculateScreenRect**：内联投影 8 个角点，去掉每帧 Vec3/Vec3f 分配
+- **Legacy2D 标记**（ESP / ItemESP 共用）：每实体 4 次网格提交合并为 2 次
+- **距离判断**：新增零分配 `Entity.cameraDistanceSq()`
+
+## v0.43.0-r3
+
+### 新增
+- 账号管理器（离线 / Token / 微软）
+- Telly（Add+，社区脚本整合）
+- ViaPacketFix+（Add+）
+- HudInfo（渲染）
+- BowFly（移动）
+
+### 改进
+- 战斗模块预判
+- Legit Scaffold 放置节奏随机化，Eagle/Ledge 技术隔离修复
+
+## v0.43.0
+
+- 基于 PojavBounceNew 0.43.0 的 Android 移植版
