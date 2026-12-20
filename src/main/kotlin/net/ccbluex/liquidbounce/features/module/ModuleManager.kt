@@ -23,6 +23,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap
 import gp.pro.GpBootstrap
 import gp.pro.ModuleArmorBreak
 import gp.pro.ModuleAutoRescue
+import gp.pro.ModuleIpSpoof
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleTelly
 import gp.pro.ModuleAutoCloseChest
 import gp.pro.ModuleBlockRate
@@ -758,6 +759,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleTargetFilter,
             ModuleDelayBlink,
             ModuleAutoRescue,
+            ModuleIpSpoof,
         )
 
         builtin.forEach { module ->

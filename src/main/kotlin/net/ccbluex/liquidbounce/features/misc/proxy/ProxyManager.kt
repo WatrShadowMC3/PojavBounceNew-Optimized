@@ -56,10 +56,24 @@ object ProxyManager : Config("proxy"), EventListener {
     internal val proxies by list(name, mutableListOf<Proxy>(), valueType = ValueType.PROXY)
 
     /**
+     * 临时覆盖代理（由 IP伪装 等模块设置），不修改持久化的 selectedProxy。
+     * 为空时回落到 [proxy]。
+     */
+    @Volatile
+    private var overrideProxy: Proxy? = null
+
+    /**
      * The proxy that is set in the current session and used for all server connections
      */
     val currentProxy
-        get() = proxy.takeIf { proxy -> proxy.host.isNotBlank() && proxy.port > 0 }
+        get() = (overrideProxy ?: proxy).takeIf { proxy -> proxy.host.isNotBlank() && proxy.port > 0 }
+
+    /**
+     * 设置或清除临时覆盖代理。只影响之后建立的连接，已有连接需要重连才会生效。
+     */
+    fun setOverrideProxy(proxy: Proxy?) {
+        overrideProxy = proxy?.takeIf { it.host.isNotBlank() && it.port > 0 }
+    }
 
     /**
      * The current proxy, if resource pack downloads go through it as well

@@ -1842,4 +1842,5 @@ private val FULL_DICT: Map<String, String> = buildMap {
         put("Spin", "旋转")
         put("AntiKnockBack", "反击退")
         put("AutoRescue", "自动自救")
+        put("IpSpoof", "IP伪装")
     }
