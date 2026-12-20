@@ -14,6 +14,7 @@
   - 手动关闭 Freeze 后不会立刻重开，脚下恢复安全后解除抑制
 
 - **IP 伪装（IpSpoof · 杂项）**
+  - 入口在「账号管理器 → IP 伪装」（ClickGUI 模块列表中隐藏）
   - 支持 SOCKS5 / HTTP 代理，填写 Host、Port、Username、Password 后启用
   - 启用后游戏连接走代理，服务器看到的是代理出口 IP
   - `ProxyDns` / `ProxyResourcePacks`：DNS 解析与资源包下载是否也走代理

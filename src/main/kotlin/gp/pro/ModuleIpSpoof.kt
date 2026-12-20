@@ -14,32 +14,32 @@ import net.ccbluex.liquidbounce.utils.client.notification
  *
  * 注意：只影响之后建立的连接，切换开关或修改代理后需要重新连接服务器。
  */
-object ModuleIpSpoof : ClientModule("IpSpoof", ModuleCategories.MISC, disableOnQuit = false) {
+object ModuleIpSpoof : ClientModule("IpSpoof", ModuleCategories.MISC, disableOnQuit = false, hide = true) {
 
-    private enum class ProxyKind(override val tag: String) : Tagged {
+    internal enum class ProxyKind(override val tag: String) : Tagged {
         SOCKS5("SOCKS5"),
         HTTP("HTTP"),
     }
 
-    private val type by enumChoice("Type", ProxyKind.SOCKS5).onChanged {
+    internal var type by enumChoice("Type", ProxyKind.SOCKS5).onChanged {
         if (enabled) applyProxy()
     }
-    private val host by text("Host", "").onChanged {
+    internal var host by text("Host", "").onChanged {
         if (enabled) applyProxy()
     }
-    private val port by int("Port", 1080, 1..65535).onChanged {
+    internal var port by int("Port", 1080, 1..65535).onChanged {
         if (enabled) applyProxy()
     }
-    private val username by text("Username", "").onChanged {
+    internal var username by text("Username", "").onChanged {
         if (enabled) applyProxy()
     }
-    private val password by text("Password", "").onChanged {
+    internal var password by text("Password", "").onChanged {
         if (enabled) applyProxy()
     }
-    private val proxyDns by boolean("ProxyDns", true).onChanged {
+    internal var proxyDns by boolean("ProxyDns", true).onChanged {
         if (enabled) applyProxy()
     }
-    private val proxyResourcePacks by boolean("ProxyResourcePacks", true).onChanged {
+    internal var proxyResourcePacks by boolean("ProxyResourcePacks", true).onChanged {
         if (enabled) applyProxy()
     }
     private val notify by boolean("Notify", true)
@@ -72,6 +72,18 @@ object ModuleIpSpoof : ClientModule("IpSpoof", ModuleCategories.MISC, disableOnQ
         ProxyManager.setOverrideProxy(buildProxy())
     }
 
+    /**
+     * 界面在非游戏界面（标题界面账号管理器）切换时不会触发 [onEnabled]，
+     * 因此需要显式调用这里应用/清除覆盖代理。
+     */
+    internal fun applyOverride() {
+        ProxyManager.setOverrideProxy(buildProxy())
+    }
+
+    internal fun clearOverride() {
+        ProxyManager.setOverrideProxy(null)
+    }
+
     override fun onEnabled() {
         val proxy = buildProxy()
         ProxyManager.setOverrideProxy(proxy)
@@ -94,7 +106,7 @@ object ModuleIpSpoof : ClientModule("IpSpoof", ModuleCategories.MISC, disableOnQ
     }
 
     override fun onDisabled() {
-        ProxyManager.setOverrideProxy(null)
+        clearOverride()
         if (notify) {
             notification(
                 "IpSpoof",

@@ -1,5 +1,6 @@
 package net.ccbluex.liquidbounce.integration.title
 
+import gp.pro.ModuleIpSpoof
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.features.account.AccountService
 import net.ccbluex.liquidbounce.features.account.MinecraftAccount
@@ -98,6 +99,9 @@ class AccountManagerScreen(private val parent: Screen?) :
         },
         Entry("微软账号管理器", "Microsoft Account") { screen ->
             Minecraft.getInstance().gui.setScreen(MicrosoftAccountScreen(screen))
+        },
+        Entry("IP 伪装", "Proxy / IP Spoof") { screen ->
+            Minecraft.getInstance().gui.setScreen(IpSpoofScreen(screen))
         },
     )
 
@@ -458,6 +462,188 @@ class MicrosoftAccountScreen(private val parent: Screen?) :
         val mx = click.x.roundToInt(); val my = click.y.roundToInt()
         if (mx in 12..76 && my in 12..34) { goBack(); return true }
         return super.mouseClicked(click, doubled)
+    }
+
+    fun goBack() {
+        Minecraft.getInstance().gui.setScreen(parent)
+    }
+}
+
+
+/** IP 伪装: 代理设置 (对应 IpSpoof 模块) */
+class IpSpoofScreen(private val parent: Screen?) :
+    Screen(Component.literal("IP 伪装")) {
+
+    private lateinit var hostBox: EditBox
+    private lateinit var portBox: EditBox
+    private lateinit var userBox: EditBox
+    private lateinit var passBox: EditBox
+
+    private var message: String? = null
+    private var messageUntil = 0L
+
+    private val cx get() = width / 2 - 150
+
+    override fun isPauseScreen() = false
+
+    private fun hit(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int) =
+        mx in x..(x + w) && my in y..(y + h)
+
+    override fun init() {
+        super.init()
+        val boxX = cx + 70
+        val boxW = 230
+        hostBox = EditBox(font, boxX, 96, boxW, 20, Component.literal("Host")).apply {
+            setMaxLength(128)
+            setValue(ModuleIpSpoof.host)
+            setHint(Component.literal("代理地址 / IP"))
+        }
+        portBox = EditBox(font, boxX, 120, boxW, 20, Component.literal("Port")).apply {
+            setMaxLength(5)
+            setValue(ModuleIpSpoof.port.toString())
+        }
+        userBox = EditBox(font, boxX, 144, boxW, 20, Component.literal("Username")).apply {
+            setMaxLength(64)
+            setValue(ModuleIpSpoof.username)
+            setHint(Component.literal("可留空"))
+        }
+        passBox = EditBox(font, boxX, 168, boxW, 20, Component.literal("Password")).apply {
+            setMaxLength(64)
+            setValue(ModuleIpSpoof.password)
+            setHint(Component.literal("可留空"))
+        }
+        addRenderableWidget(hostBox)
+        addRenderableWidget(portBox)
+        addRenderableWidget(userBox)
+        addRenderableWidget(passBox)
+    }
+
+    private fun drawToggle(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, y: Int, text: String) {
+        val x = cx; val w = 300; val h = 20
+        val hovered = hit(mouseX, mouseY, x, y, w, h)
+        ctx.fill(x, y, x + w, y + h, if (hovered) ACC_HOVER else ACC_BG)
+        ctx.text(font, text, x + 8, y + 6, ACC_TEXT, false)
+    }
+
+    override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        ctx.fill(0, 0, width, height, ACC_OVERLAY)
+        val font = font
+
+        val title = "IP 伪装（代理）"
+        ctx.text(font, title, (width - font.width(title)) / 2, 22, ACC_TEXT, false)
+
+        val enabled = ModuleIpSpoof.enabled
+        drawToggle(
+            ctx, mouseX, mouseY, 46,
+            "IP 伪装: ${if (enabled) "已启用" else "已关闭"}（点击切换）"
+        )
+        val typeText = if (ModuleIpSpoof.type == ModuleIpSpoof.ProxyKind.SOCKS5) "SOCKS5" else "HTTP"
+        drawToggle(ctx, mouseX, mouseY, 70, "代理类型: $typeText（点击切换）")
+
+        ctx.text(font, "地址", cx, 101, ACC_SUB, false)
+        ctx.text(font, "端口", cx, 125, ACC_SUB, false)
+        ctx.text(font, "用户名", cx, 149, ACC_SUB, false)
+        ctx.text(font, "密码", cx, 173, ACC_SUB, false)
+
+        drawToggle(
+            ctx, mouseX, mouseY, 192,
+            "DNS 走代理: ${if (ModuleIpSpoof.proxyDns) "开" else "关"}（点击切换）"
+        )
+        drawToggle(
+            ctx, mouseX, mouseY, 214,
+            "资源包走代理: ${if (ModuleIpSpoof.proxyResourcePacks) "开" else "关"}（点击切换）"
+        )
+
+        val bx = cx; val by = 238; val bw = 300; val bh = 22
+        val hovered = hit(mouseX, mouseY, bx, by, bw, bh)
+        ctx.fill(bx, by, bx + bw, by + bh, if (hovered) ACC_HOVER else ACC_BG)
+        val saveText = "保存并应用"
+        ctx.text(font, saveText, (width - font.width(saveText)) / 2, by + 7, ACC_TEXT, false)
+
+        message?.let {
+            if (System.currentTimeMillis() < messageUntil) {
+                ctx.text(font, it, (width - font.width(it)) / 2, 268, ACC_SUB, false)
+            } else message = null
+        }
+
+        ctx.fill(12, 12, 12 + 64, 12 + 22, ACC_BG)
+        ctx.text(font, "< 返回", 24, 18, ACC_TEXT, false)
+        super.extractRenderState(ctx, mouseX, mouseY, partialTick)
+    }
+
+    override fun mouseClicked(click: MouseButtonEvent, doubled: Boolean): Boolean {
+        val mx = click.x.roundToInt(); val my = click.y.roundToInt()
+        if (hit(mx, my, 12, 12, 64, 22)) { goBack(); return true }
+
+        if (hit(mx, my, cx, 46, 300, 20)) {
+            if (ModuleIpSpoof.enabled) {
+                ModuleIpSpoof.enabled = false
+                ModuleIpSpoof.clearOverride()
+                showMessage("已关闭，重新连接服务器后生效")
+            } else {
+                if (syncFromBoxes()) {
+                    ModuleIpSpoof.enabled = true
+                    ModuleIpSpoof.applyOverride()
+                    showMessage("已启用，重新连接服务器后生效")
+                }
+            }
+            return true
+        }
+
+        if (hit(mx, my, cx, 70, 300, 20)) {
+            ModuleIpSpoof.type =
+                if (ModuleIpSpoof.type == ModuleIpSpoof.ProxyKind.SOCKS5)
+                    ModuleIpSpoof.ProxyKind.HTTP
+                else ModuleIpSpoof.ProxyKind.SOCKS5
+            if (ModuleIpSpoof.enabled) ModuleIpSpoof.applyOverride()
+            showMessage("代理类型已切换（重新连接后生效）")
+            return true
+        }
+
+        if (hit(mx, my, cx, 192, 300, 20)) {
+            ModuleIpSpoof.proxyDns = !ModuleIpSpoof.proxyDns
+            return true
+        }
+        if (hit(mx, my, cx, 214, 300, 20)) {
+            ModuleIpSpoof.proxyResourcePacks = !ModuleIpSpoof.proxyResourcePacks
+            return true
+        }
+
+        if (hit(mx, my, cx, 238, 300, 22)) {
+            if (syncFromBoxes()) {
+                if (ModuleIpSpoof.enabled) ModuleIpSpoof.applyOverride()
+                showMessage(
+                    if (ModuleIpSpoof.enabled) "已保存并应用，重新连接服务器后生效"
+                    else "已保存（开启开关后生效）"
+                )
+            }
+            return true
+        }
+
+        return super.mouseClicked(click, doubled)
+    }
+
+    private fun syncFromBoxes(): Boolean {
+        val h = hostBox.value.trim()
+        if (h.isEmpty()) {
+            showMessage("请填写代理地址")
+            return false
+        }
+        val p = portBox.value.trim().toIntOrNull()
+        if (p == null || p !in 1..65535) {
+            showMessage("端口无效（1-65535）")
+            return false
+        }
+        ModuleIpSpoof.host = h
+        ModuleIpSpoof.port = p
+        ModuleIpSpoof.username = userBox.value.trim()
+        ModuleIpSpoof.password = passBox.value
+        return true
+    }
+
+    private fun showMessage(text: String) {
+        message = text
+        messageUntil = System.currentTimeMillis() + 3500
     }
 
     fun goBack() {
