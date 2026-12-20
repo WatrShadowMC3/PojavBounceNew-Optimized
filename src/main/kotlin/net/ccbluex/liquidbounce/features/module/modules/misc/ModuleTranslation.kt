@@ -240,7 +240,7 @@ object ModuleTranslation : ClientModule(
         put("HorizontalSpeed", "水平速度"); put("HueOffsetAnim", "色相偏移动画"); put("HurtTime", "受伤时间")
         put("Hypixel", "Hypixel 服务器"); put("HypothesisCount", "假设计数"); put("Icon Background", "图标背景")
         // ======== 设置名 G-M ========
-        put("IgnoreAdjacent", "忽略相邻"); put("IgnoreDurability", "忽略耐久"); put("IgnoreElytra", "忽略鞘翅")
+        put("IgnoreAdjacent", "忽略相邻"); put("IgnoreDurability", "忽略耐久"); put("IgnoreElytra", "忽略鞘翅"); put("IgnoreCreative", "忽略创造模式")
         put("IgnoreHunger", "忽略饥饿"); put("IgnoreKillAuraRotation", "忽略光环旋转"); put("IgnoreOnMaceSmash", "重锤猛击时忽略")
         put("IgnoreOnShieldBreak", "破盾时忽略"); put("IgnoreOpenInventory", "忽略打开背包"); put("IgnoreProtocolKick", "忽略协议踢出")
         put("IgnoreShield", "忽略盾牌"); put("IgnoreUsingItem", "忽略使用中物品"); put("IgnoreWhenExitingRange", "出范围时忽略")
@@ -1841,4 +1841,5 @@ private val FULL_DICT: Map<String, String> = buildMap {
         put("Vomit", "喷吐")
         put("Spin", "旋转")
         put("AntiKnockBack", "反击退")
+        put("AutoRescue", "自动自救")
     }
