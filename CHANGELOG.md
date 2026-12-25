@@ -5,6 +5,12 @@
 ## 未发布（本地）
 
 ### 新增
+- **拟人转头（KillAura · Rotations · AngleSmooth · Humanized）**
+  - 模拟普通玩家手部滑动的转头曲线：起步加速、接近目标减速收束
+  - `TurnSpeed`（°/tick 区间）：每 tick 转头速度在区间内随机，再叠加低频随机游走漂移，转速不均匀
+  - `TurnVariation`：速度波动幅度；`Jitter` / `JitterChance`：转动中带相关性的手部微颤，贴近目标自然收束
+  - `Smoothing`：起步/收束过渡的平滑度；俯仰速度略慢于水平并独立随机
+  - 最终角度仍由 RotationManager 按鼠标灵敏度 GCD 归一化，使每 tick 增量落在真实鼠标可产生的离散格点上
 - **自动自救（AutoRescue · 移动）**
   - 玩家脚下连续无方块或脚下虚空时，自动开启 Freeze（冻结）
   - `Depth`：向下扫描格数（默认 32）

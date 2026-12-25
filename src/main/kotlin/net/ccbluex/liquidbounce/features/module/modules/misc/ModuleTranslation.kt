@@ -1627,6 +1627,9 @@ private val FULL_DICT: Map<String, String> = buildMap {
      */
     private val PATCH_DICT: Map<String, String> = buildMap {
         put("Legit", "拟人")
+        put("Humanized", "拟人转头")
+        put("TurnVariation", "速度波动")
+        put("JitterChance", "抖动概率")
         put("MinDelay", "最小延迟")
         put("MaxDelay", "最大延迟")
         put("MaxCPS", "最大 CPS")
