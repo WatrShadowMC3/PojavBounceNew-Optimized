@@ -42,8 +42,9 @@ import net.minecraft.world.entity.Entity
 open class RotationsValueGroup(
     owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    combatSpecific: Boolean = false
-) : ValueGroup("Rotations") {
+    combatSpecific: Boolean = false,
+    name: String = "Rotations"
+) : ValueGroup(name) {
 
     private val angleSmooth = modes(owner, "AngleSmooth", 0) {
         val linearAngleSmooth = LinearAngleSmooth(it)

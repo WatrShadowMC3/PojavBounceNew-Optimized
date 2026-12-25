@@ -61,6 +61,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeWat
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAimbot
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoLeave
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoRod
+import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoMace
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoShoot
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleFakeLag
@@ -230,7 +231,6 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeLook
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFullBright
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHoleESP
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud
-import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHudInfo
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemChams
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemESP
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleItemTags
@@ -491,6 +491,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleAutoLeave,
             ModuleAutoBuff,
             ModuleAutoRod,
+            ModuleAutoMace,
             ModuleAutoWeapon,
             ModuleFakeLag,
             ModuleCriticals,
@@ -697,10 +698,10 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleDebug,
             ModuleZoom,
             ModuleArrayList,
+            ModuleDynamicIsland,
             ModuleNotifications,
             ModuleSolsticeModernTargetInfo,
             ModuleSolsticeNotification,
-            ModuleHudInfo,
             ModuleMusicPlayer,
             ModuleItemChams,
             ModuleCrystalView,

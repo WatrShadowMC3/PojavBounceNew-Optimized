@@ -5,12 +5,32 @@
 ## 未发布（本地）
 
 ### 新增
+- **AutoMace（战斗）**：从 EHLiquidBounce 26.2CN 1.2.3 移植
+  - 自动穿鞘翅、烟花爬升/俯冲，下降途中切胸甲并切重锤砸击；鞘翅/胸甲在背包里自动换装
+  - `Mode`：`HVH`（自动飞；支持烟花俯冲、多目标连击） / `Discarded Plan`（起飞→爬升→俯冲→换装砸击→恢复的状态机）
+  - 设置：`TargetRange`、`HVHAttackRange`、`HVHClimbHeight`、`DiscardedPlanClimbHeight`、`Cooldown`、`Rotate`、两套 `Rotations`、`SwingMode`、`DiveFirework`、`MultiAttack`、`MultiAttackTargets`、`AutoElytra`、`RestoreChestplate`、`AutoFirework`、`FireworkBoost`、`FireworkCooldown`、`AutoSwitchMace`、`FastSwap`、`Constraints`
+  - 启用时检查快捷栏是否有重锤、烟花（缺了就提示并关闭）
+  - 背包换装从原版的调度事件改写为本项目的 `inventoryPlan`，其余状态机/距离/视线判定保持原逻辑
+- **灵动岛（DynamicIsland · 渲染）**
+  - 屏幕顶部居中的原生胶囊 HUD：常态显示「● 玩家名 │ 客户端名 │ 服务器地址 │ 帧率 │ 延迟」，各段用 │ 分隔
+  - 服务器地址取当前连接的服务器 IP（单人显示 SinglePlayer）；帧率取客户端 FPS，延迟取玩家列表里自己的 latency；FPS/延迟按阈值着色
+  - 可分别开关玩家名/客户端名/服务器/帧率/延迟，内容比屏幕宽时自动整体缩小
+  - 开启 Scaffold 时隐藏玩家名/客户端名/服务器/帧率/延迟，只显示「手里可用方块剩余数量 │ BPS」；BPS 为玩家水平移动速度（本 tick 位移 × 20，方块/秒），可分别开关 `Show Blocks` / `Show BPS`
+  - 任意模块开启/关闭时胶囊轻微放大，并把名字/客户端整行**替换**为「● 模块名 已开启/已关闭」，1.8 秒后自动收回
+  - 同一模块短时间反复开关：立即原地更新当前状态并重新计时，不再排队延迟
+  - 不同模块的提示排队显示（最多 8 条），超过 5 秒的过期提示直接丢弃
+  - 背景改为半透明玻璃观感（默认约 47% 不透明，能透出后面的画面），阴影/描边也调淡
+  - 可调：偏移、缩放、动画速度、提示时长、提示开关、是否提示关闭、客户端显示名、背景/文字/强调/开启/关闭/描边/阴影颜色
+  - 纯原生 Overlay 绘制，无 Web/资源依赖
+- **移除 HudInfo**：删除左上角「Logo | FPS | Ping」指示条模块（`HudInfo`），帧率/延迟改由灵动岛显示
 - **拟人转头（KillAura · Rotations · AngleSmooth · Humanized）**
-  - 模拟普通玩家手部滑动的转头曲线：起步加速、接近目标减速收束
-  - `TurnSpeed`（°/tick 区间）：每 tick 转头速度在区间内随机，再叠加低频随机游走漂移，转速不均匀
-  - `TurnVariation`：速度波动幅度；`Jitter` / `JitterChance`：转动中带相关性的手部微颤，贴近目标自然收束
-  - `Smoothing`：起步/收束过渡的平滑度；俯仰速度略慢于水平并独立随机
-  - 最终角度仍由 RotationManager 按鼠标灵敏度 GCD 归一化，使每 tick 增量落在真实鼠标可产生的离散格点上
+  - **接近阶段**：从没瞄到敌人到瞄上的过程，`TurnSpeed`（默认 4..10°/tick）每 tick 随机，并叠加低频速度漂移、每次重新起步的随机快慢系数、间歇性微停顿，速度明显不均匀
+  - **抖动**：低频手腕漂移 + 高频微颤两层；接近阶段用 `Jitter`（默认 2°），贴近目标时仍保留至少 60% 幅度
+  - **锁定阶段**：准心射线进入目标碰撞箱后切换为 `LockSpeed`（默认 16..28°/tick）快速跟随；锁定期间抖动改用 `LockJitter`（默认 1°），并逐 tick 射线检测，抖动将出箱时自动二分缩放到箱内幅度（使用内缩 0.02 的箱子留安全余量），不在箱内时不叠加抖动
+  - 同一实体期间保持锁定，短暂被甩出碰撞箱也会用快速追回；换目标或丢失目标才重新走接近阶段
+  - 抖动叠加在独立的“意图朝向”上，不会被下一 tick 的转头步长纠正掉；朝向被鼠标/其他模块改变时自动重新同步
+  - `TurnVariation`：速度波动幅度；`Smoothing`：起步/收束过渡的平滑度；`PitchFactor`：俯仰速度相对水平的倍率（默认 0.8）
+  - 最终角度仍由 RotationManager 按鼠标灵敏度 GCD 归一化
 - **自动自救（AutoRescue · 移动）**
   - 玩家脚下连续无方块或脚下虚空时，自动开启 Freeze（冻结）
   - `Depth`：向下扫描格数（默认 32）
