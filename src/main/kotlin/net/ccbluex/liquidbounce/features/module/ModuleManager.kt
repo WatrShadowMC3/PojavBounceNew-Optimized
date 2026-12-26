@@ -53,6 +53,7 @@ import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTranslation
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleGapple
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleArrayList
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleDynamicIsland
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleScoreboard
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleNotifications
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeModernTargetInfo
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSolsticeNotification
@@ -699,6 +700,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleZoom,
             ModuleArrayList,
             ModuleDynamicIsland,
+            ModuleScoreboard,
             ModuleNotifications,
             ModuleSolsticeModernTargetInfo,
             ModuleSolsticeNotification,

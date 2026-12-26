@@ -33,10 +33,12 @@ import net.ccbluex.liquidbounce.features.module.modules.render.DoRender;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleAntiBlind;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeCam;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud;
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleScoreboard;
 import net.ccbluex.liquidbounce.features.module.modules.render.crosshair.ModuleCrosshair;
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponent;
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponentManager;
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponentTweak;
+import net.ccbluex.liquidbounce.render.hudlayout.HudLayoutScreen;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -52,6 +54,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Objective;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -136,7 +139,19 @@ public abstract class MixinHud {
 
     @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
     private void renderScoreboardSidebar(CallbackInfo ci) {
-        if (HudComponentManager.isTweakEnabled(HudComponentTweak.DISABLE_SCOREBOARD)) {
+        if (minecraft.gui.screen() instanceof HudLayoutScreen
+                || HudComponentManager.isTweakEnabled(HudComponentTweak.DISABLE_SCOREBOARD)) {
+            ci.cancel();
+        }
+    }
+
+    /**
+     * 积分板美化：启用模块后接管原版积分板绘制，由 [ModuleScoreboard] 画成圆角 HUD 面板。
+     */
+    @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+    private void hookScoreboardBeautify(GuiGraphicsExtractor context, Objective objective, CallbackInfo ci) {
+        if (ModuleScoreboard.INSTANCE.getRunning()) {
+            ModuleScoreboard.renderScoreboard(context, objective);
             ci.cancel();
         }
     }

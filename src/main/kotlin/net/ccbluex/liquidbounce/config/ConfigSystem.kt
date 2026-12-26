@@ -308,13 +308,23 @@ object ConfigSystem {
     fun deserializeValue(value: Value<*>, jsonObject: JsonObject) {
         // In the case of a config, we need to go deeper and deserialize the config itself
         if (value is ValueGroup) {
+            // 旧版本可能把某个配置组保存成了原始值（例如布尔值），这里直接跳过，
+            // 保持当前默认值，避免每次加载旧配置都刷一条 ClassCastException 堆栈。
+            val groupValue = jsonObject.get("value")
+            if (groupValue == null || !groupValue.isJsonArray) {
+                logger.debug("Ignoring stale config group '{}' (not an array)", value.name)
+                return
+            }
+
             runCatching {
                 if (value is ModeValueGroup<*>) {
                     // Set current active choice
                     runCatching {
                         value.setByString(jsonObject["active"].asString)
                     }.onFailure {
-                        logger.error("Unable to deserialize active choice for ${value.name}", it)
+                        // 旧配置里的模式名可能已被移除：回退默认模式，而不是抛错刷屏。
+                        logger.debug("Ignoring stale active choice for '{}': {}", value.name, it.message)
+                        value.restore()
                     }
 
                     // Deserialize each choice
@@ -325,11 +335,11 @@ object ConfigSystem {
                             val choiceElement = choices[choice.name]
                                 // Alias support
                                 ?: choice.aliases.firstNotNullOfOrNull { alias -> choices[alias] }
-                                ?: error("Choice ${choice.name} not found")
+                                ?: return@runCatching
 
                             deserializeValueGroup(choice, choiceElement)
                         }.onFailure {
-                            logger.error("Unable to deserialize choice ${choice.name}", it)
+                            logger.debug("Ignoring stale choice '{}' in '{}': {}", choice.name, value.name, it.message)
                         }
                     }
                 }
@@ -337,7 +347,7 @@ object ConfigSystem {
                 // Deserialize the rest of the config
                 deserializeValueGroup(value, jsonObject)
             }.onFailure {
-                logger.error("Unable to deserialize config ${value.name}", it)
+                logger.debug("Ignoring stale config '{}': {}", value.name, it.message)
             }
 
             return
@@ -347,7 +357,9 @@ object ConfigSystem {
         runCatching {
             value.deserializeFrom(fileGson, jsonObject["value"])
         }.onFailure {
-            logger.error("Unable to deserialize value ${value.name}", it)
+            // 旧配置里失效的枚举/数值：回退默认值，不再输出完整错误堆栈。
+            logger.debug("Ignoring stale value '{}': {}", value.name, it.message)
+            value.restore()
         }
     }
 

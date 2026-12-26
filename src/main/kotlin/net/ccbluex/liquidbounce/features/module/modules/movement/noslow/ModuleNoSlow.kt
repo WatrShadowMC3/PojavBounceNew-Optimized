@@ -77,7 +77,14 @@ object ModuleNoSlow : ClientModule("NoSlow", ModuleCategories.MOVEMENT) {
 
         return when (itemStack.useAnimation) {
             ItemUseAnimation.NONE -> Vec2(forward, sideways)
-            ItemUseAnimation.EAT, ItemUseAnimation.DRINK -> NoSlowConsume.getMultiplier(forward, sideways)
+            // The ticks before the blink mode holds the packets go out in the open,
+            // so the slowdown has to stay on.
+            ItemUseAnimation.EAT, ItemUseAnimation.DRINK ->
+                if (NoSlowConsume.activeBlink?.isBeforeHold == true) {
+                    Vec2(forward, sideways)
+                } else {
+                    NoSlowConsume.getMultiplier(forward, sideways)
+                }
             ItemUseAnimation.BLOCK, ItemUseAnimation.SPYGLASS,
             ItemUseAnimation.TOOT_HORN, ItemUseAnimation.BRUSH -> NoSlowBlock.getMultiplier(
                 forward,

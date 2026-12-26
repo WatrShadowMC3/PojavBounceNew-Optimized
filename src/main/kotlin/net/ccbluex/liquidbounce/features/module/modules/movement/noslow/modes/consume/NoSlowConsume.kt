@@ -46,9 +46,14 @@ object NoSlowConsume : NoSlowUseActionHandler("Consume") {
             NoSlowSharedGrim2371(it),
             NoSlowConsumeJump(it),
             NoSlowConsumeIntave1484(it),
-            NoSlowConsumeRelease(it)
+            NoSlowConsumeRelease(it),
+            NoSlowConsumeBlink(it)
         )
     }
+
+    /** The selected [NoSlowConsumeBlink] mode, or `null` while another mode is selected. */
+    internal val activeBlink: NoSlowConsumeBlink?
+        get() = modes.activeMode as? NoSlowConsumeBlink
 
     override val running: Boolean
         get() {

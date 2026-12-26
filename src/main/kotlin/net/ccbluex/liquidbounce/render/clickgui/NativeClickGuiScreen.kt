@@ -25,7 +25,10 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleClickGui
 import net.ccbluex.liquidbounce.render.clickgui.widget.NativePanel
+import net.ccbluex.liquidbounce.render.clickgui.widget.NativePillButton
 import net.ccbluex.liquidbounce.render.clickgui.widget.NativeSearchBar
+import net.ccbluex.liquidbounce.render.hudlayout.HudLayoutScreen
+import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.CharacterEvent
@@ -38,6 +41,7 @@ class NativeClickGuiScreen : Screen(Component.literal("LiquidBounce")) {
     private val panels = mutableListOf<NativePanel>()
     private val searchBar = NativeSearchBar({ ModuleManager }, ::locateModule)
     private var activePanel: NativePanel? = null
+    private lateinit var hudLayoutButton: NativePillButton
 
     /** Visible area (real size / scale) seen on the previous frame, used to detect
      * when Scale changes it so panels can be pulled back inside. */
@@ -87,6 +91,18 @@ class NativeClickGuiScreen : Screen(Component.literal("LiquidBounce")) {
         // 需要搜索时点击搜索框即可 (EditBox 获得焦点后输入法才弹出)。
         searchBar.initBox()
         searchBar.focused = false
+        hudLayoutButton = addRenderableWidget(NativePillButton((width - 88).coerceAtLeast(4), (height - 30).coerceAtLeast(4), 84, 22,
+            Component.literal("HUD 布局")) {
+            mc.gui.setScreen(HudLayoutScreen(this))
+        })
+    }
+
+    override fun repositionElements() {
+        super.repositionElements()
+        if (::hudLayoutButton.isInitialized) {
+            hudLayoutButton.x = (width - 88).coerceAtLeast(4)
+            hudLayoutButton.y = (height - 30).coerceAtLeast(4)
+        }
     }
 
     private fun buildPanels() {
@@ -144,9 +160,12 @@ class NativeClickGuiScreen : Screen(Component.literal("LiquidBounce")) {
         } finally {
             gfx.pose().popMatrix()
         }
+        gfx.nextStratum()
+        hudLayoutButton.extractRenderState(gfx, mouseX, mouseY, delta)
     }
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        if (super.mouseClicked(event, doubleClick)) return true
         val s = scale()
         val mx = toLogical(event.x, s)
         val my = toLogical(event.y, s)

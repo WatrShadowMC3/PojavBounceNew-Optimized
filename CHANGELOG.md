@@ -2,6 +2,26 @@
 
 > 每次改动/新功能先记到“未发布”里；发布时再把这一节移到对应版本号下面。
 
+## 未发布（本地）
+
+### 新增
+- **HUD 布局器**：ClickGUI 右下角新增「HUD 布局」按钮，进入编辑模式
+  - 支持拖动「积分板」和「灵动岛」到任意位置，靠近屏幕边缘/中心时自动吸附并显示辅助线；底部按钮可切换选中元素、放大/缩小（每档 10%）、复位当前元素
+  - 「保存」写入 `hud-layout.json` 后生效，「取消」放弃改动；编辑时游戏内真实 HUD 暂停渲染，编辑器内实时预览（积分板有服务器数据时显示真实内容，否则显示示例）
+  - 位置按可用行程的比例存储，换分辨率/横竖屏后贴边组件仍然贴边；内容超宽时自动整体缩小避免溢出
+- **积分板美化（Scoreboard）**：按官方 LiquidBounce HUD Scoreboard 风格重绘服务器积分板
+  - 接管原版积分板，改为圆角双色面板：头部 black 68%、主体 black 50%，带左右/上下内边距；文本内容、颜色代码、隐藏条目过滤与前 15 行限制沿用原版
+  - `Radius` 默认 5px、`Padding` 默认 6px、`Header Padding` 默认 4px；`Header Color` / `Body Color` 可调
+- **NoSlow · Consume · Blink**：实现上游 issue #9768（generic blink-based NoSlow）
+  - 使用物品期间把移动包（`ServerboundMovePlayerPacket`）暂存到 Blink 队列，物品使用结束后再放出；服务器看到的是一直站在使用开始的位置
+  - 会结束物品使用的封包（`ServerboundPlayerActionPacket`、`ServerboundSetCarriedItemPacket`）直接放行；`StartAfterTicks` 控制开始暂存前的 vanilla 减速 tick 数，`AllPackets` 可暂存所有非结束类封包
+  - `StartAfterTicks` 以内的 tick 保留原版减速，避免初段包序异常
+
+### 性能
+- **HUD 布局缓存**：积分板、灵动岛不再每帧重复计算缩放与边界；屏幕尺寸、组件尺寸、位置或缩放变化时才重新计算
+- **积分板内容缓存**：服务器积分板的条目、排序和文字宽度按内容签名缓存，内容不变时跳过每帧的排序、格式化和测量
+- **旧配置容错**：失效的旧选项（如 `Humanized`、`Stabilized` 等已移除的模式）加载时回退默认值，不再输出完整错误堆栈
+
 ## v0.43.0-r5（2026-12-26）
 
 ### 新增

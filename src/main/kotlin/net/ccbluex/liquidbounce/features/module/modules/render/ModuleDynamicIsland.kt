@@ -20,9 +20,16 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.render.drawRoundedRect
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.render.hudlayout.HudBounds
+import net.ccbluex.liquidbounce.render.hudlayout.HudElement
+import net.ccbluex.liquidbounce.render.hudlayout.HudLayoutCache
+import net.ccbluex.liquidbounce.render.hudlayout.HudLayoutScreen
+import net.ccbluex.liquidbounce.render.hudlayout.HudLayoutStore
+import net.ccbluex.liquidbounce.render.hudlayout.HudPlacement
 import net.ccbluex.liquidbounce.render.withPush
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.gui.Font
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.Locale
 import kotlin.math.abs
@@ -231,10 +238,8 @@ object ModuleDynamicIsland : ClientModule(
 
     @Suppress("unused")
     private val renderHandler = handler<OverlayRenderEvent> { event ->
+        if (mc.gui.screen() is HudLayoutScreen) return@handler
         val player = mc.player ?: return@handler
-        val ctx = event.context
-        val font = mc.font
-        val lineH = font.lineHeight.toFloat()
 
         val now = System.nanoTime()
         val dt = if (lastFrameNs == 0L) 0.016f else ((now - lastFrameNs) / 1e9f).coerceIn(0.001f, 0.05f)
@@ -288,13 +293,27 @@ object ModuleDynamicIsland : ClientModule(
             lastNotice = null
         }
 
-        val notice = activeNotice ?: lastNotice
-        val e = expand.coerceIn(0f, 1f)
+        renderPanel(event.context, buildInfoSegments(mc.font, player.gameProfile.name), activeNotice ?: lastNotice,
+            expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
+    }
+
+    internal val defaultLayoutScale: Float
+        get() = uiScale
+
+    internal fun renderPreview(context: GuiGraphicsExtractor, placement: HudPlacement?): HudBounds {
+        val font = mc.font
+        val segments = mc.player?.let { buildInfoSegments(font, it.gameProfile.name) }
+            ?: listOf(Segment("灵动岛预览", textPrimary, font.width("灵动岛预览").toFloat()))
+        return renderPanel(context, segments, null, 0f, placement)
+    }
+
+    private fun renderPanel(
+        ctx: GuiGraphicsExtractor, segments: List<Segment>, notice: Notice?, e: Float, placement: HudPlacement?,
+    ): HudBounds {
+        val font = mc.font
+        val lineH = font.lineHeight.toFloat()
 
         // ---------- 内容宽度 ----------
-        val playerName = player.gameProfile.name
-        val segments = buildInfoSegments(font, playerName)
-
         var segmentsW = 0f
         for (segment in segments) {
             segmentsW += segment.width
@@ -326,29 +345,16 @@ object ModuleDynamicIsland : ClientModule(
         val h = lerp(idleH, noticeH, e)
         val radius = h * 0.5f
 
-        val screenW = ctx.guiWidth().toFloat()
-        val screenH = ctx.guiHeight().toFloat()
-
-        // 内容比屏幕宽时自动整体缩小，避免溢出
-        val baseScale = uiScale.coerceIn(0.5f, 2.5f)
-        val maxOnScreenW = (screenW - 16f).coerceAtLeast(1f)
-        val wantedW = w * baseScale
-        val s = if (wantedW > maxOnScreenW) baseScale * (maxOnScreenW / wantedW) else baseScale
-
-        val totalW = w * s
-        val totalH = h * s
-
-        val drawX = ((screenW - totalW) * 0.5f + offsetX)
-            .coerceIn(0f, max(0f, screenW - totalW))
-        val drawY = (offsetY)
-            .coerceIn(0f, max(0f, screenH - totalH))
+        val defaultKey = (offsetX.toBits().toLong() shl 32) xor
+            (offsetY.toBits().toLong() and 0xffffffffL)
+        val bounds = HudLayoutCache.place(HudElement.ISLAND, w, h, ctx.guiWidth(), ctx.guiHeight(),
+            placement, uiScale, 16, defaultKey,
+            { (ctx.guiWidth() - it) * 0.5f + offsetX }, { offsetY })
 
         // ---------- 绘制 ----------
         ctx.pose().withPush {
-            translate(drawX, drawY)
-            if (s != 1f) {
-                scale(s, s)
-            }
+            translate(bounds.x, bounds.y)
+            scale(bounds.scale, bounds.scale)
 
             // 阴影（两层很淡的柔化；默认阴影本身也调低了不透明度）
             ctx.drawRoundedRect(
@@ -423,5 +429,6 @@ object ModuleDynamicIsland : ClientModule(
                 )
             }
         }
+        return bounds
     }
 }
