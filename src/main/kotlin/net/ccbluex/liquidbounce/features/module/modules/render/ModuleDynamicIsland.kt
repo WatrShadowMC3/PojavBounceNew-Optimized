@@ -32,6 +32,8 @@ import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.multiplayer.PlayerInfo
+import net.minecraft.network.chat.Component
+import net.minecraft.world.scores.PlayerTeam
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.Locale
 import kotlin.math.abs
@@ -129,6 +131,8 @@ object ModuleDynamicIsland : ClientModule(
     private var lastNotice: Notice? = null
     private var noticeStartNs = 0L
     private var expand = 0f
+    /** Tab 列表过渡进度 0（胶囊）→ 1（玩家列表），指数缓动 */
+    private var tabProgress = 0f
     private var lastFrameNs = 0L
 
     private fun easeTo(current: Float, target: Float, speed: Float, dt: Float): Float {
@@ -327,77 +331,170 @@ object ModuleDynamicIsland : ClientModule(
             lastNotice = null
         }
 
-        val bounds = renderPanel(event.context, buildInfoSegments(mc.font, player.gameProfile.name),
-            activeNotice ?: lastNotice, expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
-
-        if (tabHeld) {
-            renderTabListPanel(event.context, bounds)
+        // Tab 切换平滑过渡：胶囊 ⇆ 玩家列表 尺寸/内容交叉动画
+        tabProgress = easeTo(tabProgress, if (tabHeld) 1f else 0f, animSpeed * 0.6f, dt)
+        if (tabProgress < 0.005f) {
+            // 完全是胶囊态：正常渲染信息行
+            renderPanel(event.context, buildInfoSegments(mc.font, player.gameProfile.name),
+                activeNotice ?: lastNotice, expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
+        } else {
+            renderTabListIsland(event.context, HudLayoutStore.current()[HudElement.ISLAND],
+                buildInfoSegments(mc.font, player.gameProfile.name),
+                activeNotice ?: lastNotice, expand.coerceIn(0f, 1f), tabProgress.coerceIn(0f, 1f))
         }
     }
 
     /**
-     * Tab 玩家列表融合面板：从胶囊底边展开的圆角玻璃名单，列名 + 延迟，
-     * 数据来自 connection.onlinePlayers（与原版 Tab 同源）。
+     * Tab 模式的灵动岛本体：胶囊直接变形为完整玩家列表
+     * （名字带队伍颜色 + 延迟着色 + 自己高亮），数据与原版 Tab 同源，全部显示不截断。
      */
-    private fun renderTabListPanel(ctx: GuiGraphicsExtractor, islandBounds: HudBounds) {
+    private fun renderTabListIsland(
+        ctx: GuiGraphicsExtractor, placement: HudPlacement?,
+        infoSegments: List<Segment>, notice: Notice?, noticeExpand: Float, t: Float,
+    ) {
         val font = mc.font
         val connection = mc.connection ?: return
+        val scoreboard = mc.level?.scoreboard
         val players = connection.onlinePlayers
             .sortedWith(compareByDescending<PlayerInfo> { it.latency == 0 }.thenBy { it.profile.name })
-            .let { if (it.size > 200) it.take(200) else it }
         if (players.isEmpty()) return
 
         val columns = tabListColumns.coerceIn(1, 4)
-        val maxRows = tabListMaxRows.coerceIn(4, 20)
-        val shown = players.take(columns * maxRows)
-        val rows = ceil(shown.size.toDouble() / columns).toInt().coerceAtLeast(1)
+        val rows = ceil(players.size.toDouble() / columns).toInt().coerceAtLeast(1)
 
         val lineH = font.lineHeight.toFloat()
         val rowH = lineH + 6f
         val padX = 12f
         val padY = 10f
         val gap = 18f
-        val nameColorSelf = accentColor
 
-        val colW = shown.chunked(rows).maxOfOrNull { chunk ->
-            chunk.maxOf { font.width(it.profile.name + " " + it.latency + "ms").toFloat() }
+        // 显示名：带队伍前缀/后缀的颜色名（与原版 Tab 一致）
+        val displayNames = players.map { info ->
+            val team = scoreboard?.getPlayersTeam(info.profile.name)
+            if (team != null) {
+                PlayerTeam.formatNameForTeam(team, Component.literal(info.profile.name))
+            } else {
+                Component.literal(info.profile.name)
+            }
+        }
+
+        val colW = displayNames.chunked(rows).maxOfOrNull { chunk ->
+            chunk.maxOf { font.width(it).toFloat() }
         } ?: 120f
-        val panelW = padX * 2 + colW * columns + gap * (columns - 1)
+        val pingW = font.width("888ms").toFloat()
+        val colFullW = colW + 6f + pingW
+        val panelW = padX * 2 + colFullW * columns + gap * (columns - 1)
         val panelH = padY * 2 + rowH * rows - 6f
 
-        // 面板用屏幕坐标（不随胶囊缩放），保证小字可读；跟随胶囊水平居中
-        val x = islandBounds.x + (islandBounds.width - panelW) / 2f
-        val y = islandBounds.y + islandBounds.height + 6f
+        // ---------- 过渡动画：胶囊态 ⇆ 列表态 ----------
+        val segsW = infoSegments.sumOf { it.width.toDouble() }.toFloat()
+        val sepsW0 = if (infoSegments.size > 1) (infoSegments.size - 1) * (SEP_GAP * 2f + SEP_WIDTH) else 0f
+        val idleContentW = DOT_SIZE + (if (infoSegments.isEmpty()) 0f else DOT_GAP + segsW + sepsW0)
+        val idleW = max(MIN_WIDTH, idleContentW + PAD_X * 2f)
+        val idleH = max(30f, lineH + 12f)
+
+        val statusText = if (notice?.enabled == true) "已开启" else "已关闭"
+        val statusColor = if (notice?.enabled == true) enabledColor else disabledColor
+        val noticeNameW = if (notice != null) font.width(notice.moduleName).toFloat() else 0f
+        val statusW = if (notice != null) font.width(statusText).toFloat() else 0f
+        val noticeContentW = if (notice != null) DOT_SIZE + DOT_GAP + noticeNameW + NAME_STATUS_GAP + statusW else 0f
+        val noticeW = max(MIN_WIDTH, noticeContentW + PAD_X * 2f)
+        val noticeH = max(34f, lineH + 16f)
+        val e = noticeExpand.coerceIn(0f, 1f)
+
+        val w = lerp(lerp(idleW, noticeW, e), panelW, t)
+        val h = lerp(lerp(idleH, noticeH, e), panelH, t)
+        val radius = lerp(h * 0.5f, panelH * 0.2f, t)
+
+        val bounds = HudLayoutCache.place(HudElement.ISLAND, w, h,
+            ctx.guiWidth(), ctx.guiHeight(), placement, 1f, 4,
+            defaultKey = (w.toBits().toLong() shl 32) xor h.toBits().toLong(),
+            defaultX = { (ctx.guiWidth() - it) * 0.5f },
+            defaultY = { offsetY })
 
         ctx.pose().withPush {
-            translate(x, y)
+            translate(bounds.x, bounds.y)
+            scale(bounds.scale, bounds.scale)
             ctx.drawRoundedRect(
-                0f, 0f, panelW, panelH, panelH * 0.2f,
+                0f, 0f, w, h, radius,
                 fillColor = backgroundColor,
                 outlineColor = outlineColor,
                 outlineWidth = 1f,
             )
 
-            val selfName = mc.player?.gameProfile?.name
-            shown.forEachIndexed { index, info ->
-                val col = index / rows
-                val row = index % rows
-                val cx = padX + col * (colW + gap)
-                val cy = padY + row * rowH
-                val isSelf = info.profile.name == selfName
-                val latency = info.latency
-                val pingColor = when {
-                    latency < pingWarnAt -> pingGood
-                    latency < pingBadAt -> pingWarn
-                    else -> pingBad
+            // 列表内容 alpha：过渡前半程淡出信息行，后半程淡入列表
+            val listAlpha = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f)
+
+            // 胶囊信息行（过渡中逐渐消失）
+            if (t < 0.995f) {
+                val capAlpha = (1f - t / 0.4f).coerceIn(0f, 1f)
+                val infoAlpha = capAlpha * (1f - e)
+                val noticeAlpha0 = capAlpha * e
+                val rowY0 = (h - lineH) * 0.5f
+                val textY0 = rowY0.roundToInt()
+                val dotY0 = rowY0 + (lineH - DOT_SIZE) * 0.5f
+                val sepY0 = rowY0 + (lineH - SEP_HEIGHT) * 0.5f
+                if (infoAlpha > 0.01f) {
+                    var cx0 = (w - idleContentW) * 0.5f
+                    ctx.drawRoundedRect(
+                        cx0, dotY0, cx0 + DOT_SIZE, dotY0 + DOT_SIZE, DOT_SIZE * 0.5f,
+                        fillColor = accentColor.fade(infoAlpha),
+                    )
+                    cx0 += DOT_SIZE + (if (infoSegments.isEmpty()) 0f else DOT_GAP)
+                    infoSegments.forEachIndexed { index, segment ->
+                        if (index > 0) {
+                            cx0 += SEP_GAP
+                            ctx.drawRoundedRect(
+                                cx0, sepY0, cx0 + SEP_WIDTH, sepY0 + SEP_HEIGHT, SEP_WIDTH * 0.5f,
+                                fillColor = separatorColor.fade(infoAlpha),
+                            )
+                            cx0 += SEP_WIDTH + SEP_GAP
+                        }
+                        ctx.text(font, segment.text, cx0.roundToInt(), textY0,
+                            segment.color.fade(infoAlpha).argb, true)
+                        cx0 += segment.width
+                    }
                 }
-                ctx.text(font, info.profile.name, cx.roundToInt(), cy.roundToInt(),
-                    (if (isSelf) nameColorSelf else textPrimary).argb, true)
-                val pingText = "${latency}ms"
-                val pingX = cx + colW - font.width(pingText).toFloat()
-                ctx.text(font, pingText, pingX.roundToInt(), cy.roundToInt(), pingColor.argb, true)
+                if (notice != null && noticeAlpha0 > 0.01f) {
+                    var cx0 = (w - noticeContentW) * 0.5f
+                    ctx.drawRoundedRect(
+                        cx0, dotY0, cx0 + DOT_SIZE, dotY0 + DOT_SIZE, DOT_SIZE * 0.5f,
+                        fillColor = statusColor.fade(noticeAlpha0),
+                    )
+                    cx0 += DOT_SIZE + DOT_GAP
+                    ctx.text(font, notice.moduleName, cx0.roundToInt(), textY0, textPrimary.fade(noticeAlpha0).argb, true)
+                    cx0 += noticeNameW + NAME_STATUS_GAP
+                    ctx.text(font, statusText, cx0.roundToInt(), textY0, statusColor.fade(noticeAlpha0).argb, true)
+                }
+            }
+
+            if (listAlpha > 0.01f) {
+                // 列表随 t 从顶部微滑入
+                val slide = (1f - listAlpha) * 10f
+                val listPadY = padY + slide
+                val selfName = mc.player?.gameProfile?.name
+                players.forEachIndexed { index, info ->
+                    val col = index / rows
+                    val row = index % rows
+                    val cx = padX + col * (colFullW + gap)
+                    val cy = listPadY + row * rowH
+                    val isSelf = info.profile.name == selfName
+                    val latency = info.latency
+                    val pingColor = when {
+                        latency < pingWarnAt -> pingGood
+                        latency < pingBadAt -> pingWarn
+                        else -> pingBad
+                    }
+                    ctx.text(font, displayNames[index], cx.roundToInt(), cy.roundToInt(),
+                        (if (isSelf) accentColor else textPrimary).fade(listAlpha).argb, true)
+                    val pingText = "${latency}ms"
+                    val pingX = cx + colFullW - pingW
+                    ctx.text(font, pingText, pingX.roundToInt(), cy.roundToInt(), pingColor.fade(listAlpha).argb, true)
+                }
             }
         }
+
+        islandBottomY = bounds.y + bounds.height
     }
 
     // 上一帧胶囊的实际位置，供外部 HUD 停靠用
