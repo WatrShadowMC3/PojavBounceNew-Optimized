@@ -17,6 +17,7 @@ import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.features.module.modules.render.music.AndroidAudioPlayer
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.render.drawRoundedRect
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -52,6 +53,8 @@ object ModuleDynamicIsland : ClientModule(
     private val uiScale by float("Scale", 1f, 0.6f..2f)
     private val animSpeed by float("Animation Speed", 12f, 4f..30f)
     private val notifyDurationMs by int("Notify Duration", 1800, 500..10000, "ms")
+    // 音乐播放器开启且有曲目信息时，信息行整体替换成「♪ 歌曲名 │ 进度」
+    private val showMusic by boolean("Show Music", true)
 
     private val showPlayerName by boolean("Show Player Name", true)
     private val showClientName by boolean("Show Client Name", true)
@@ -158,6 +161,24 @@ object ModuleDynamicIsland : ClientModule(
 
         fun add(text: String, color: Color4b) {
             segments += Segment(text, color, font.width(text).toFloat())
+        }
+
+        // 音乐模式：正在播放（或暂停中）时优先显示歌曲，替代玩家/客户端等信息行
+        if (showMusic && ModuleMusicPlayer.enabled && AndroidAudioPlayer.available &&
+            (AndroidAudioPlayer.playing || AndroidAudioPlayer.positionMs > 0L)
+        ) {
+            val title = AndroidAudioPlayer.currentName() ?: "未在播放"
+            add("♪ $title", textPrimary)
+            val dur = AndroidAudioPlayer.durationMs
+            val pos = AndroidAudioPlayer.positionMs
+            val progress = if (dur > 0L) {
+                String.format(Locale.ROOT, "%d:%02d / %d:%02d",
+                    pos / 60000, (pos / 1000) % 60, dur / 60000, (dur / 1000) % 60)
+            } else {
+                if (AndroidAudioPlayer.playing) "正在播放" else "已暂停"
+            }
+            add(progress, textSecondary)
+            return segments
         }
 
         // 开着 Scaffold 时只显示「方块剩余数 │ BPS」，把玩家/客户端/服务器/帧率/延迟全部去掉
@@ -297,17 +318,27 @@ object ModuleDynamicIsland : ClientModule(
             expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
     }
 
-    // 上一帧胶囊的实际位置，供音乐卡片等外部 HUD 停靠用
+    // 上一帧胶囊的实际位置，供外部 HUD 停靠用
     private var lastBounds: HudBounds? = null
 
     /**
-     * 灵动岛启用时返回「胶囊底部中心」与「底部 y」，供其他 HUD（如音乐卡片）停靠在正下方。
+     * 灵动岛启用时返回「胶囊底部中心」与「底部 y」，供其他 HUD 停靠在正下方。
      * 灵动岛未启用或尚未渲染时返回 null，调用方回退自己的位置。
      */
     internal fun dockAnchor(): Pair<Float, Float>? {
         if (!enabled) return null
         val bounds = lastBounds ?: return null
         return bounds.x + bounds.width / 2f to bounds.y + bounds.height
+    }
+
+    /**
+     * 灵动岛当前是否正在以「音乐模式」显示歌曲信息。
+     * 音乐卡片据此隐藏自己，避免同一信息显示两份。
+     */
+    internal fun musicOnIsland(): Boolean {
+        if (!enabled || !showMusic) return false
+        return ModuleMusicPlayer.enabled && AndroidAudioPlayer.available &&
+            (AndroidAudioPlayer.playing || AndroidAudioPlayer.positionMs > 0L)
     }
 
     internal val defaultLayoutScale: Float

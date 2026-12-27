@@ -39,7 +39,7 @@ object ModuleMusicPlayer : ClientModule(
     private val cardWidth by int("Width", 220, 140..500)
     private val showProgress by boolean("Show Progress", true)
     private val autoPlay by boolean("Auto Play", false)
-    // 灵动岛开启时把音乐卡片贴到胶囊正下方，避免两者在屏幕顶部重叠
+    // 灵动岛显示音乐时隐藏独立卡片，避免内容重复；灵动岛关闭时保持原位
     private val dockToIsland by boolean("Dock To Island", true)
 
     private val tracks = mutableListOf<File>()
@@ -147,10 +147,8 @@ object ModuleMusicPlayer : ClientModule(
         var x = if (offsetX < 0f) (screenW - w) / 2f else offsetX
         var y = offsetY
         if (dockToIsland) {
-            ModuleDynamicIsland.dockAnchor()?.let { (centerX, bottomY) ->
-                val maxCardX = (screenW - w).coerceAtLeast(0).toFloat()
-                x = (centerX - w / 2f).coerceIn(0f, maxCardX)
-                y = bottomY + 6f
+            if (ModuleDynamicIsland.musicOnIsland()) {
+                return@handler
             }
         }
 
