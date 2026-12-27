@@ -171,10 +171,19 @@ object ModuleKillTaunt : ClientModule(
         val victimGroup = match.groups["victim"]?.value?.let(::cleanCapture) ?: return null
         val killerName = pickName(killerGroup, fromEnd = true)
         val victimName = pickName(victimGroup, fromEnd = false)
-        return when {
-            killerName.isNotEmpty() && killerName.equals(self, ignoreCase = true) -> victimName
-            victimName.isNotEmpty() && victimName.equals(self, ignoreCase = true) && pattern.contains("被") -> killerName
-            else -> null
+        // 「A 被 B 击杀」句式里第一个捕获组 A 是死者、第二个捕获组 B 才是击杀者，
+        // 与 {killer}/{victim} 占位符命名相反：只有第二个捕获组是自己时才嘲讽第一个。
+        if (pattern.contains("被")) {
+            return if (victimName.isNotEmpty() && victimName.equals(self, ignoreCase = true)) {
+                killerName.ifEmpty { null }
+            } else {
+                null
+            }
+        }
+        return if (killerName.isNotEmpty() && killerName.equals(self, ignoreCase = true)) {
+            victimName.ifEmpty { null }
+        } else {
+            null
         }
     }
 
