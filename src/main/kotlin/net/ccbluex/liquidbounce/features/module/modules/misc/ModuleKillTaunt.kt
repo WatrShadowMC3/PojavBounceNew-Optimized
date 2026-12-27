@@ -144,33 +144,36 @@ object ModuleKillTaunt : ClientModule(
 
     /**
      * {killer} / {victim} 占位符替换成命名捕获组；其余部分按字面量转义。
+     * 模式中的空格匹配任意数量空白（含 0），兼容「A被B击杀」这种无空格死亡消息。
      */
     private fun compilePattern(pattern: String): Regex? = runCatching {
         val normalized = normalizeSpaces(pattern)
         val out = StringBuilder()
         var cursor = 0
         for (match in placeholder.findAll(normalized)) {
-            out.append(escapeRegex(normalized.substring(cursor, match.range.first)))
+            out.append(escapePatternLiteral(normalized.substring(cursor, match.range.first)))
             when (match.groupValues[1]) {
                 "killer" -> out.append("(?<killer>.+)")
                 "victim" -> out.append("(?<victim>.+)")
             }
             cursor = match.range.last + 1
         }
-        out.append(escapeRegex(normalized.substring(cursor)))
+        out.append(escapePatternLiteral(normalized.substring(cursor)))
         Regex(out.toString())
     }.getOrNull()
 
     /**
      * 常规语义：{killer} 是自己 → 另一个捕获组就是被击杀者。
-     * 兼容「{killer} 被 {victim}射杀」这种占位符写反的中文句式（此时第二个捕获组是自己）。
+     * 兼容「{killer} 被 {victim}击杀」这种占位符写反的中文句式（此时第二个捕获组是自己）。
      */
     private fun resolveVictim(pattern: String, match: MatchResult, self: String): String? {
-        val killer = match.groups["killer"]?.value?.let(::stripFormatting) ?: return null
-        val victim = match.groups["victim"]?.value?.let(::stripFormatting) ?: return null
+        val killerGroup = match.groups["killer"]?.value?.let(::cleanCapture) ?: return null
+        val victimGroup = match.groups["victim"]?.value?.let(::cleanCapture) ?: return null
+        val killerName = pickName(killerGroup, fromEnd = true)
+        val victimName = pickName(victimGroup, fromEnd = false)
         return when {
-            killer.trim().equals(self, ignoreCase = true) -> victim.trim()
-            victim.trim().equals(self, ignoreCase = true) && pattern.contains("被") -> killer.trim()
+            killerName.isNotEmpty() && killerName.equals(self, ignoreCase = true) -> victimName
+            victimName.isNotEmpty() && victimName.equals(self, ignoreCase = true) && pattern.contains("被") -> killerName
             else -> null
         }
     }
@@ -180,11 +183,33 @@ object ModuleKillTaunt : ClientModule(
     private fun stripFormatting(text: String): String =
         text.replace(Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE), "")
 
-    private fun escapeRegex(text: String): String = buildString {
+    private fun escapePatternLiteral(text: String): String = buildString {
         text.forEach { c ->
-            if (c in "\\^$.|?*+()[]{}") append('\\')
-            append(c)
+            when {
+                c == ' ' -> append("\\s*")
+                c in "\\^$.|?*+()[]{}" -> {
+                    append('\\')
+                    append(c)
+                }
+                else -> append(c)
+            }
         }
+    }
+
+    /** 去掉颜色代码、方括号前缀、尾部英文/中文武器子句和句末标点 */
+    private fun cleanCapture(raw: String): String =
+        stripFormatting(raw)
+            .replace(Regex("\\[[^\\]]*]"), " ")
+            .replace(Regex("\\s+(using|with|使用)\\s*.*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .trimEnd('。', '.', '!', '！', ',', '，', ';', '；', ':', '：')
+
+    private fun pickName(cleaned: String, fromEnd: Boolean): String {
+        val tokens = cleaned.split(' ').filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return ""
+        return (if (fromEnd) tokens.last() else tokens.first())
+            .trimEnd('。', '.', '!', '！', ',', '，')
     }
 
 }
