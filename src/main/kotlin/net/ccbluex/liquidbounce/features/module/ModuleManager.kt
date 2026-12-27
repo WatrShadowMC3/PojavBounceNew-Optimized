@@ -135,6 +135,7 @@ import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleMacros
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleMiddleClickAction
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleNotifier
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModulePacketLogger
+import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleKillTaunt
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleSpammer
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTargetLock
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTeams
@@ -564,6 +565,7 @@ object ModuleManager : EventListener, Collection<ClientModule> by modules {
             ModuleTextFieldProtect,
             ModuleNotifier,
             ModuleSpammer,
+            ModuleKillTaunt,
             ModuleAutoAccount,
             ModuleTeams,
             ModuleElytraSwap,

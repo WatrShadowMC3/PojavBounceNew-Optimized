@@ -1,0 +1,190 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.features.module.modules.misc
+
+import net.ccbluex.liquidbounce.event.events.ChatReceiveEvent
+import net.ccbluex.liquidbounce.event.events.PlayerKillEvent
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
+import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.module.ClientModule
+import net.ccbluex.liquidbounce.features.module.ModuleCategories
+
+/**
+ * 击杀嘲讽（KillTaunt）
+ *
+ * 击杀玩家后在公屏发送一条嘲讽消息。
+ * 默认通过聊天栏的击杀提示（ChatPatterns）检测击杀；关闭 ChatDetection 后改由
+ * 本地击杀事件（PlayerKillEvent）触发。
+ */
+object ModuleKillTaunt : ClientModule(
+    "KillTaunt",
+    ModuleCategories.MISC,
+    state = true,
+) {
+
+    private val messages by textList("Messages", mutableListOf(
+        "但瞪着我也改变不了事实嘛，杂鱼 @player 嘻嘻♥",
+        "哎呀，杂鱼 @player 生气的表情好可怕哦～",
+        "慢吞吞的杂鱼 @player 再练一百年也追不上我啦～",
+        "略略略～杂鱼 @player 想抓我？",
+        "杂鱼 @player 好丢人哦～",
+        "明明什么都做不好，杂鱼 @player 还在摆架子呀？",
+        "杂～鱼♡ @player 这条杂～鱼♡",
+        "难道杂鱼 @player 的力气都用在叹气上了吗？",
+        "@player 真是弱不禁风的杂鱼废物～",
+        "哈？杂鱼 @player 连这个都搬不动吗？",
+        "杂～鱼 @player♥",
+        "脸好红哦，要不要借杂鱼 @player 个肩膀哭一下啊？",
+        "杂鱼 @player 怎么不说话了？",
+        "哇，杂鱼 @player 输掉了诶！",
+        "@player 真是彻头彻尾的杂鱼笨蛋呢～",
+        "连这种操作都会失误，杂鱼 @player 脑子是装饰品吗？",
+        "手忙脚乱的样子好难看哦，杂鱼 @player♡～",
+        "噗嗤，杂鱼 @player 刚才放狠话的气势去哪了呀？",
+        "@player 真是个没用的杂～鱼♥呢！",
+        "才这种程度就顶不住了吗，杂鱼 @player？",
+        "@player 这条杂鱼～不会吧不会吧？",
+    ))
+
+    private val chatPatterns by textList("ChatPatterns", mutableListOf(
+        "{killer} 被 {victim}射杀",
+        "{killer} 被 {victim}击杀",
+        "{killer} 被 {victim}",
+        "{killer}  击杀了  {victim}",
+        "{killer} 击杀了 {victim}",
+        "{killer} 杀死了 {victim}",
+        "{killer} 击败了 {victim}",
+        "{killer} 干掉了 {victim}",
+        "{killer} killed {victim} using",
+        "{killer} killed {victim}",
+        "{victim} was killed by {killer}",
+        "{victim} was slain by {killer}",
+    ))
+
+    private val cooldown by int("Cooldown", 1500, 0..60000, "ms")
+    private val oncePerPlayer by boolean("OncePerPlayer", true)
+    private val chatDetection by boolean("ChatDetection", true)
+    private val debug by boolean("Debug", false)
+
+    private val placeholder = Regex("\\{(killer|victim)\\}")
+
+    /** 已嘲讽过的玩家（小写） */
+    private val taunted = HashSet<String>()
+    private var lastTauntAt = 0L
+
+    @Suppress("unused")
+    private val chatHandler = handler<ChatReceiveEvent> { event ->
+        if (!chatDetection) return@handler
+        val self = mc.player?.gameProfile?.name ?: return@handler
+        val text = normalizeSpaces(stripFormatting(event.message))
+        for (pattern in chatPatterns) {
+            val regex = compilePattern(pattern) ?: continue
+            val match = regex.find(text) ?: continue
+            val victim = resolveVictim(pattern, match, self) ?: continue
+            if (victim.isNotBlank()) {
+                taunt(victim)
+                return@handler
+            }
+        }
+    }
+
+    @Suppress("unused")
+    private val killHandler = handler<PlayerKillEvent> { event ->
+        if (chatDetection) return@handler
+        taunt(event.victim)
+    }
+
+    @Suppress("unused")
+    private val worldChangeHandler = handler<WorldChangeEvent> {
+        taunted.clear()
+    }
+
+    override fun onDisabled() {
+        taunted.clear()
+        super.onDisabled()
+    }
+
+    private fun taunt(rawVictim: String) {
+        val victim = stripFormatting(rawVictim).trim().substringBefore(' ')
+        if (victim.isEmpty()) return
+
+        val key = victim.lowercase()
+        if (oncePerPlayer && key in taunted) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastTauntAt < cooldown) return
+
+        val template = messages.randomOrNull() ?: return
+        val text = template.replace("@player", victim)
+        lastTauntAt = now
+        if (oncePerPlayer) {
+            taunted += key
+        }
+        if (debug) {
+            logger.info("[KillTaunt] send taunt to {}: {}", victim, text)
+        }
+        network.sendChat(text)
+    }
+
+    /**
+     * {killer} / {victim} 占位符替换成命名捕获组；其余部分按字面量转义。
+     */
+    private fun compilePattern(pattern: String): Regex? = runCatching {
+        val normalized = normalizeSpaces(pattern)
+        val out = StringBuilder()
+        var cursor = 0
+        for (match in placeholder.findAll(normalized)) {
+            out.append(escapeRegex(normalized.substring(cursor, match.range.first)))
+            when (match.groupValues[1]) {
+                "killer" -> out.append("(?<killer>.+)")
+                "victim" -> out.append("(?<victim>.+)")
+            }
+            cursor = match.range.last + 1
+        }
+        out.append(escapeRegex(normalized.substring(cursor)))
+        Regex(out.toString())
+    }.getOrNull()
+
+    /**
+     * 常规语义：{killer} 是自己 → 另一个捕获组就是被击杀者。
+     * 兼容「{killer} 被 {victim}射杀」这种占位符写反的中文句式（此时第二个捕获组是自己）。
+     */
+    private fun resolveVictim(pattern: String, match: MatchResult, self: String): String? {
+        val killer = match.groups["killer"]?.value?.let(::stripFormatting) ?: return null
+        val victim = match.groups["victim"]?.value?.let(::stripFormatting) ?: return null
+        return when {
+            killer.trim().equals(self, ignoreCase = true) -> victim.trim()
+            victim.trim().equals(self, ignoreCase = true) && pattern.contains("被") -> killer.trim()
+            else -> null
+        }
+    }
+
+    private fun normalizeSpaces(text: String): String = text.replace(Regex("\\s+"), " ").trim()
+
+    private fun stripFormatting(text: String): String =
+        text.replace(Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE), "")
+
+    private fun escapeRegex(text: String): String = buildString {
+        text.forEach { c ->
+            if (c in "\\^$.|?*+()[]{}") append('\\')
+            append(c)
+        }
+    }
+
+}

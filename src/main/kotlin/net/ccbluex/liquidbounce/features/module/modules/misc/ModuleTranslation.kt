@@ -109,6 +109,7 @@ object ModuleTranslation : ClientModule(
         put("SilentHotbar", "静默物品栏"); put("SkinChanger", "皮肤更换"); put("SkinDerp", "皮肤抽搐")
         put("SleepWalker", "梦游"); put("SmartEat", "智能进食"); put("SmoothCamera", "平滑镜头")
         put("SnapTap", "快速切换"); put("Sneak", "潜行"); put("Spammer", "刷屏")
+        put("KillTaunt", "击杀嘲讽"); put("ChatPatterns", "死亡消息模板"); put("OncePerPlayer", "每位玩家仅一次"); put("ChatDetection", "聊天栏检测")
         put("SpearKill", "三叉戟击杀"); put("Speed", "速度"); put("Spider", "蜘蛛爬墙")
         put("Sprint", "自动疾跑"); put("Step", "自动上台阶"); put("StorageESP", "存储透视")
         put("Strafe", "空中转向"); put("SuperKnockback", "超级击退"); put("Surround", "环绕")
@@ -1888,4 +1889,5 @@ private val FULL_DICT: Map<String, String> = buildMap {
         put("AntiKnockBack", "反击退")
         put("AutoRescue", "自动自救")
         put("IpSpoof", "IP伪装")
+        put("KillTaunt", "击杀嘲讽")
     }
