@@ -321,6 +321,10 @@ object ModuleDynamicIsland : ClientModule(
     // 上一帧胶囊的实际位置，供外部 HUD 停靠用
     private var lastBounds: HudBounds? = null
 
+    // 按屏幕坐标记录的胶囊底边 y，供 Tab 玩家列表 mixin 计算下移量
+    @JvmField
+    internal var islandBottomY: Float = 0f
+
     /**
      * 灵动岛启用时返回「胶囊底部中心」与「底部 y」，供其他 HUD 停靠在正下方。
      * 灵动岛未启用或尚未渲染时返回 null，调用方回退自己的位置。
@@ -474,6 +478,7 @@ object ModuleDynamicIsland : ClientModule(
             }
         }
         lastBounds = bounds
+        islandBottomY = bounds.y + bounds.height
         return bounds
     }
 }

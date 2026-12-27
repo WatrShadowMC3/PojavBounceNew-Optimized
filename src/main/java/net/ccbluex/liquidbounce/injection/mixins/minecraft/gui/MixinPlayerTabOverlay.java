@@ -29,7 +29,10 @@ import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import net.ccbluex.liquidbounce.features.misc.FriendManager;
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleAntiStaff;
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleBetterTab;
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleDynamicIsland;
 import net.ccbluex.liquidbounce.features.module.modules.misc.Visibility;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
 import net.ccbluex.liquidbounce.utils.text.PlainText;
 import net.ccbluex.liquidbounce.utils.text.TextBuilder;
 import net.minecraft.client.Minecraft;
@@ -57,6 +60,37 @@ import java.util.stream.Stream;
 
 @Mixin(PlayerTabOverlay.class)
 public abstract class MixinPlayerTabOverlay {
+
+    // ============================== 灵动岛避让 ==============================
+
+    /**
+     * Tab 玩家列表默认画在屏幕顶部（y=10 起），会和灵动岛重叠。
+     * 灵动岛启用时把整个 Tab 渲染用 pose 平移到胶囊正下方（间距 8px）。
+     */
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void injectIslandAvoidanceStart(GuiGraphicsExtractor graphics, int guiWidth,
+                                            Scoreboard scoreboard, Objective objective, CallbackInfo ci) {
+        var island = ModuleDynamicIsland.INSTANCE;
+        if (!island.getRunning()) {
+            return;
+        }
+        float shift = island.islandBottomY + 8f;
+        if (shift <= 10f) {
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0f, shift - 10f);
+    }
+
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void injectIslandAvoidanceEnd(GuiGraphicsExtractor graphics, int guiWidth,
+                                          Scoreboard scoreboard, Objective objective, CallbackInfo ci) {
+        var island = ModuleDynamicIsland.INSTANCE;
+        if (!island.getRunning() || island.islandBottomY + 8f <= 10f) {
+            return;
+        }
+        graphics.pose().popMatrix();
+    }
 
     @Shadow
     protected abstract List<PlayerInfo> getPlayerInfos();
