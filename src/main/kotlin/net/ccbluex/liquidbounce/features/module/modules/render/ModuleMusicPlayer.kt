@@ -15,6 +15,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.render.music.AndroidAudioPlayer
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleDynamicIsland
 import net.ccbluex.liquidbounce.render.clickgui.ClickGuiPalette
 import net.ccbluex.liquidbounce.render.clickgui.GuiRender2D
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -38,6 +39,8 @@ object ModuleMusicPlayer : ClientModule(
     private val cardWidth by int("Width", 220, 140..500)
     private val showProgress by boolean("Show Progress", true)
     private val autoPlay by boolean("Auto Play", false)
+    // 灵动岛开启时把音乐卡片贴到胶囊正下方，避免两者在屏幕顶部重叠
+    private val dockToIsland by boolean("Dock To Island", true)
 
     private val tracks = mutableListOf<File>()
     private var index = -1
@@ -141,8 +144,15 @@ object ModuleMusicPlayer : ClientModule(
         val h = padV * 2 + cover + if (showProgress) 6 + progressH else 0
 
         val screenW = ctx.guiWidth()
-        val x = if (offsetX < 0f) (screenW - w) / 2f else offsetX
-        val y = offsetY
+        var x = if (offsetX < 0f) (screenW - w) / 2f else offsetX
+        var y = offsetY
+        if (dockToIsland) {
+            ModuleDynamicIsland.dockAnchor()?.let { (centerX, bottomY) ->
+                val maxCardX = (screenW - w).coerceAtLeast(0).toFloat()
+                x = (centerX - w / 2f).coerceIn(0f, maxCardX)
+                y = bottomY + 6f
+            }
+        }
 
         GuiRender2D.fillRoundedRect(ctx, x.toInt(), y.toInt(), w, h, 6, 0x99000000.toInt())
         GuiRender2D.strokeRoundedRect(ctx, x.toInt(), y.toInt(), w, h, 6, 1, 0x2EFFFFFF)

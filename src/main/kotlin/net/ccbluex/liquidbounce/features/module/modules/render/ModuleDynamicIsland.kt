@@ -297,6 +297,19 @@ object ModuleDynamicIsland : ClientModule(
             expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
     }
 
+    // 上一帧胶囊的实际位置，供音乐卡片等外部 HUD 停靠用
+    private var lastBounds: HudBounds? = null
+
+    /**
+     * 灵动岛启用时返回「胶囊底部中心」与「底部 y」，供其他 HUD（如音乐卡片）停靠在正下方。
+     * 灵动岛未启用或尚未渲染时返回 null，调用方回退自己的位置。
+     */
+    internal fun dockAnchor(): Pair<Float, Float>? {
+        if (!enabled) return null
+        val bounds = lastBounds ?: return null
+        return bounds.x + bounds.width / 2f to bounds.y + bounds.height
+    }
+
     internal val defaultLayoutScale: Float
         get() = uiScale
 
@@ -429,6 +442,7 @@ object ModuleDynamicIsland : ClientModule(
                 )
             }
         }
+        lastBounds = bounds
         return bounds
     }
 }
