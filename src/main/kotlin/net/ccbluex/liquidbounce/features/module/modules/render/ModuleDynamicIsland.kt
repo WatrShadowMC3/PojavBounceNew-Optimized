@@ -31,9 +31,11 @@ import net.ccbluex.liquidbounce.render.withPush
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.multiplayer.PlayerInfo
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,6 +57,16 @@ object ModuleDynamicIsland : ClientModule(
     private val notifyDurationMs by int("Notify Duration", 1800, 500..10000, "ms")
     // 音乐播放器开启且有曲目信息时，信息行整体替换成「♪ 歌曲名 │ 进度」
     private val showMusic by boolean("Show Music", true)
+    // Tab 玩家列表融合：按住 Tab 时胶囊展开为玩家名单（原版列表隐藏）
+    private val tabListExpandValue by boolean("Tab List Expand", true)
+
+    @JvmField
+    internal var tabListExpandOverride: Boolean? = null
+
+    val tabListExpand: Boolean
+        get() = tabListExpandOverride ?: tabListExpandValue
+    private val tabListColumns by int("Tab List Columns", 2, 1..4)
+    private val tabListMaxRows by int("Tab List Max Rows", 10, 4..20)
 
     private val showPlayerName by boolean("Show Player Name", true)
     private val showClientName by boolean("Show Client Name", true)
@@ -261,6 +273,7 @@ object ModuleDynamicIsland : ClientModule(
     private val renderHandler = handler<OverlayRenderEvent> { event ->
         if (mc.gui.screen() is HudLayoutScreen) return@handler
         val player = mc.player ?: return@handler
+        val tabHeld = tabListExpand && mc.options.keyPlayerList.isDown
 
         val now = System.nanoTime()
         val dt = if (lastFrameNs == 0L) 0.016f else ((now - lastFrameNs) / 1e9f).coerceIn(0.001f, 0.05f)
@@ -314,8 +327,77 @@ object ModuleDynamicIsland : ClientModule(
             lastNotice = null
         }
 
-        renderPanel(event.context, buildInfoSegments(mc.font, player.gameProfile.name), activeNotice ?: lastNotice,
-            expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
+        val bounds = renderPanel(event.context, buildInfoSegments(mc.font, player.gameProfile.name),
+            activeNotice ?: lastNotice, expand.coerceIn(0f, 1f), HudLayoutStore.current()[HudElement.ISLAND])
+
+        if (tabHeld) {
+            renderTabListPanel(event.context, bounds)
+        }
+    }
+
+    /**
+     * Tab 玩家列表融合面板：从胶囊底边展开的圆角玻璃名单，列名 + 延迟，
+     * 数据来自 connection.onlinePlayers（与原版 Tab 同源）。
+     */
+    private fun renderTabListPanel(ctx: GuiGraphicsExtractor, islandBounds: HudBounds) {
+        val font = mc.font
+        val connection = mc.connection ?: return
+        val players = connection.onlinePlayers
+            .sortedWith(compareByDescending<PlayerInfo> { it.latency == 0 }.thenBy { it.profile.name })
+            .let { if (it.size > 200) it.take(200) else it }
+        if (players.isEmpty()) return
+
+        val columns = tabListColumns.coerceIn(1, 4)
+        val maxRows = tabListMaxRows.coerceIn(4, 20)
+        val shown = players.take(columns * maxRows)
+        val rows = ceil(shown.size.toDouble() / columns).toInt().coerceAtLeast(1)
+
+        val lineH = font.lineHeight.toFloat()
+        val rowH = lineH + 6f
+        val padX = 12f
+        val padY = 10f
+        val gap = 18f
+        val nameColorSelf = accentColor
+
+        val colW = shown.chunked(rows).maxOfOrNull { chunk ->
+            chunk.maxOf { font.width(it.profile.name + " " + it.latency + "ms").toFloat() }
+        } ?: 120f
+        val panelW = padX * 2 + colW * columns + gap * (columns - 1)
+        val panelH = padY * 2 + rowH * rows - 6f
+
+        // 面板用屏幕坐标（不随胶囊缩放），保证小字可读；跟随胶囊水平居中
+        val x = islandBounds.x + (islandBounds.width - panelW) / 2f
+        val y = islandBounds.y + islandBounds.height + 6f
+
+        ctx.pose().withPush {
+            translate(x, y)
+            ctx.drawRoundedRect(
+                0f, 0f, panelW, panelH, panelH * 0.2f,
+                fillColor = backgroundColor,
+                outlineColor = outlineColor,
+                outlineWidth = 1f,
+            )
+
+            val selfName = mc.player?.gameProfile?.name
+            shown.forEachIndexed { index, info ->
+                val col = index / rows
+                val row = index % rows
+                val cx = padX + col * (colW + gap)
+                val cy = padY + row * rowH
+                val isSelf = info.profile.name == selfName
+                val latency = info.latency
+                val pingColor = when {
+                    latency < pingWarnAt -> pingGood
+                    latency < pingBadAt -> pingWarn
+                    else -> pingBad
+                }
+                ctx.text(font, info.profile.name, cx.roundToInt(), cy.roundToInt(),
+                    (if (isSelf) nameColorSelf else textPrimary).argb, true)
+                val pingText = "${latency}ms"
+                val pingX = cx + colW - font.width(pingText).toFloat()
+                ctx.text(font, pingText, pingX.roundToInt(), cy.roundToInt(), pingColor.argb, true)
+            }
+        }
     }
 
     // 上一帧胶囊的实际位置，供外部 HUD 停靠用

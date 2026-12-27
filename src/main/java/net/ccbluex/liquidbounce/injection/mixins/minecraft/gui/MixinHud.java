@@ -31,6 +31,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleSwordBlock;
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleReach;
 import net.ccbluex.liquidbounce.features.module.modules.render.DoRender;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleAntiBlind;
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleDynamicIsland;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeCam;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleScoreboard;
@@ -141,6 +142,18 @@ public abstract class MixinHud {
     private void renderScoreboardSidebar(CallbackInfo ci) {
         if (minecraft.gui.screen() instanceof HudLayoutScreen
                 || HudComponentManager.isTweakEnabled(HudComponentTweak.DISABLE_SCOREBOARD)) {
+            ci.cancel();
+        }
+    }
+
+    /**
+     * Tab 玩家列表融合灵动岛：灵动岛开启且启用 Tab List Expand 时，
+     * 隐藏原版玩家列表（灵动岛自己在胶囊下方展开玩家名单）。
+     */
+    @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
+    private void injectTabListFusion(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        var island = ModuleDynamicIsland.INSTANCE;
+        if (island.getRunning() && island.getTabListExpand()) {
             ci.cancel();
         }
     }
