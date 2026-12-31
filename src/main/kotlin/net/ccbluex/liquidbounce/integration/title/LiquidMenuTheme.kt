@@ -42,8 +42,12 @@ internal object LiquidMenuTheme {
 
     const val RADIUS = 5
 
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, Identifier>()
+
     fun icon(name: String): Identifier =
-        Identifier.fromNamespaceAndPath("liquidbounce", "textures/gui/lbmenu/$name.png")
+        iconCache.getOrPut(name) {
+            Identifier.fromNamespaceAndPath("liquidbounce", "textures/gui/lbmenu/$name.png")
+        }
 
     val LOGO: Identifier = icon("lb_logo")
 
@@ -51,10 +55,14 @@ internal object LiquidMenuTheme {
     fun isCustomMenuScreen(screen: Screen): Boolean =
         screen.javaClass.name.startsWith("net.ccbluex.liquidbounce.integration.title.")
 
-    /** 原版菜单页（单人/选项/服务器相关）统一压成暗色主题背景。 */
-    fun drawVanillaScreenBackground(ctx: GuiGraphicsExtractor, width: Int, height: Int, screen: Screen) {
-        if (isCustomMenuScreen(screen)) return
-        ctx.fill(0, 0, width, height, 0xE60A0D16.toInt())
+    /**
+     * 原版菜单页（单人/选项/服务器相关）统一换成暗色主题背景。
+     * 返回 true 表示已完全接管背景（调用方可取消原版全景/泥土背景渲染，省掉手机端最贵的全景绘制）。
+     */
+    fun drawVanillaScreenBackground(ctx: GuiGraphicsExtractor, width: Int, height: Int, screen: Screen): Boolean {
+        if (isCustomMenuScreen(screen)) return false
+        ctx.fill(0, 0, width, height, 0xFF0A0D16.toInt())
+        return true
     }
 
     /** 原版 AbstractButton 的通用主题化按钮底。 */
@@ -83,16 +91,20 @@ internal object LiquidMenuTheme {
             ctx.fill(0, 0, width, height, 0x99000000.toInt())
             return
         }
+        // 用 12 段色带模拟渐变 + 1 条极淡强调色扫光：
+        // 每帧只有十几次 ctx.fill 调用（旧实现是逐像素 540+ 次 + 两个大型圆形循环 ~1200 次）
         val top = 0xFF0B1020.toInt()
         val bottom = 0xFF04060B.toInt()
-        for (y in 0 until height) {
-            val t = y.toFloat() / height.coerceAtLeast(1)
-            ctx.fill(0, y, width, y + 1, lerp(top, bottom, t))
+        val bands = 12
+        for (i in 0 until bands) {
+            val y0 = height * i / bands
+            val y1 = height * (i + 1) / bands
+            if (y1 <= y0) continue
+            val t = (i + 0.5f) / bands
+            ctx.fill(0, y0, width, y1, lerp(top, bottom, t))
         }
-        // 左上、右下的淡蓝色光晕
-        val glow = (height * 0.55f).toInt()
-        fillCircle(ctx, width / 5, height / 6, glow, 0x144677FF)
-        fillCircle(ctx, width - width / 8, height - height / 6, (height * 0.45f).toInt(), 0x104677FF)
+        val glowH = (height * 0.18f).toInt()
+        if (glowH > 0) ctx.fill(0, 0, width, glowH, 0x084677FF)
     }
 
     fun lerp(c1: Int, c2: Int, t: Float): Int {
@@ -120,19 +132,35 @@ internal object LiquidMenuTheme {
             return
         }
         val r2 = radius.toDouble() * radius
-        for (row in 0 until h) {
-            val yy = y0 + row
-            val inset = when {
-                row < radius -> {
-                    val dy = (radius - 1 - row).toDouble()
-                    (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
+        // 上下圆角用逐行梯形，中间直边一次填充：
+        // 普通高度矩形（h > 2r）从 h 次 fill 降到 2r+1 次（例如 42 行 → 11 次）
+        if (h <= radius * 2) {
+            for (row in 0 until h) {
+                val inset = when {
+                    row < radius -> {
+                        val dy = (radius - 1 - row).toDouble()
+                        (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
+                    }
+                    row >= h - radius -> {
+                        val dy = (row - (h - radius)).toDouble()
+                        (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
+                    }
+                    else -> 0
                 }
-                row >= h - radius -> {
-                    val dy = (row - (h - radius)).toDouble()
-                    (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
-                }
-                else -> 0
+                ctx.fill(x0 + inset, y0 + row, x1 - inset, y0 + row + 1, color)
             }
+            return
+        }
+        for (row in 0 until radius) {
+            val dy = (radius - 1 - row).toDouble()
+            val inset = (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
+            ctx.fill(x0 + inset, y0 + row, x1 - inset, y0 + row + 1, color)
+        }
+        ctx.fill(x0, y0 + radius, x1, y1 - radius, color)
+        for (off in 0 until radius) {
+            val dy = off.toDouble()
+            val inset = (radius - sqrt((r2 - dy * dy).coerceAtLeast(0.0))).toInt().coerceIn(0, radius)
+            val yy = y1 - radius + off
             ctx.fill(x0 + inset, yy, x1 - inset, yy + 1, color)
         }
     }

@@ -61,6 +61,13 @@ class CustomTitleScreen : Screen(Component.literal("LiquidBounce")) {
     private var lastHoverChild = false
 
     override fun isPauseScreen() = false
+
+    /** 暗色渐变背景本身是不透明的；不执行原版全景/泥土背景，手机端能明显减少渲染开销。 */
+    override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        if (!LiquidMenuState.shaderEnabled && !LiquidMenuState.basicMode) {
+            super.extractBackground(ctx, mouseX, mouseY, partialTick)
+        }
+    }
     override fun shouldCloseOnEsc() = false
 
     private fun toggleClientMenu() {
@@ -237,9 +244,10 @@ class CustomTitleScreen : Screen(Component.literal("LiquidBounce")) {
         // 左侧圆形图标（官方 90px 圆，accent 底白图标；悬停时白底 accent 图标在无 tint 情况下用深一档 accent 近似）
         val iconX = x + (35f * s).toInt()
         val iconY = y + (g.btnH - g.iconD) / 2
-        LiquidMenuTheme.fillCircle(
-            ctx, iconX + g.iconD / 2, iconY + g.iconD / 2, g.iconD / 2,
-            if (hovered) 0xFF2F55C4.toInt() else LiquidMenuTheme.ACCENT,
+        // 预渲染的圆形贴图（一次 blit 代替逐行 90px 圆扫描）
+        LiquidMenuTheme.drawIcon(
+            ctx, LiquidMenuTheme.icon(if (hovered) "circle_hover" else "circle_accent"),
+            iconX, iconY, g.iconD,
         )
         val inner = (g.iconD * 0.52f).toInt().coerceAtLeast(6)
         LiquidMenuTheme.drawIcon(ctx, LiquidMenuTheme.icon(btn.icon), iconX + (g.iconD - inner) / 2, iconY + (g.iconD - inner) / 2, inner)

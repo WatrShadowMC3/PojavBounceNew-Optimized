@@ -13,6 +13,11 @@
 ### 修改
 - **主菜单 / 服务器列表改为官方 LiquidBounce 主题**：主菜单复刻官方 `Title.svelte` 布局（LB Logo + 账号卡、Singleplayer / Multiplayer(+Realms) / LiquidBounce(Proxy Manager / Click GUI / Back) / Options 主按钮，底部 Exit / Basic Mode / Toggle Shader 与 Forum/GitHub/Discord/Twitter/YouTube/官网按钮）；新增官方风格服务器列表（搜索、Online only、ping 颜色、Join/Edit/Remove、Add/Direct/Refresh/Back，保留原版 ServerList 与 ping）；新增 `MixinAbstractButtonTheme` 统一原版按钮样式、`MixinScreen` 给所有主菜单类页面（选项、单人世界、服务器管理等）套暗色背景；补齐官方 LB logo 与 27 个菜单图标
 
+### 优化
+- **服务器列表卡顿/卡死**：打开时不再一次性 ping 全部服务器（改为只给当前可见行排队、每 tick 最多发起 1 个 ping）；服务器过滤结果缓存并在搜索/开关/刷新/ping 完成时失效；Online only 把未 ping 完（0）和连接失败（-1）区分开
+- **启动/主菜单变慢**：背景从每帧 ~540 行逐像素渐变 + 两个大圆（~1200 次填充）改为 12 段色带 + 1 次扫光；fillRounded 从逐行填充改为 2r 圆角行 + 中间一次填充；主按钮圆形图标改用预渲染 PNG（一次 blit）；图标 Identifier 缓存
+- **跳过原版全景背景**：暗色模式下 CustomTitleScreen / LiquidMultiplayerScreen 不再执行原版全景/模糊；MixinScreen 改为直接绘制不透明暗色并取消原版背景（选项、单人世界、服务器管理等菜单页同样受益）
+
 ### 修复
 - **启动崩溃（@Redirect 处理器参数类型）**：Mixin 要求第一个参数类型必须是目标类本身（Button$Plain / CycleButton），写成父类 AbstractButton 会报 InvalidInjectionException；两处处理器参数已分别改为 Button.Plain 与 CycleButton<?>
 - **启动崩溃（CycleButton/Button$Plain Mixin）**：`extractDefaultSprite` 的方法引用 owner 是子类自身（Button$Plain / CycleButton），@Redirect 目标写成 AbstractButton 导致扫描 0 个目标；已拆成两个 Mixin 分别使用精确 owner

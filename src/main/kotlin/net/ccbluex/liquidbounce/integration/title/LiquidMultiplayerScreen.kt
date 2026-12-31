@@ -47,11 +47,24 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     private var scrollRows = 0
     private var hoveredRow = -1
     private val hits = ArrayList<Hit>()
+    private val pingQueue = java.util.ArrayDeque<ServerData>()
+    private val pingedIps = HashSet<String>()
+
+    @Volatile
+    private var filterDirty = true
+    private var cachedFiltered: List<ServerData> = emptyList()
 
     private val rowH = 42
     private val rowGap = 6
 
     override fun isPauseScreen() = false
+
+    /** 暗色渐变背景本身是不透明的；不执行原版全景/泥土背景，手机端能明显减少渲染开销。 */
+    override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        if (!LiquidMenuState.shaderEnabled && !LiquidMenuState.basicMode) {
+            super.extractBackground(ctx, mouseX, mouseY, partialTick)
+        }
+    }
 
     private fun layout(): Layout {
         val pad = 18
@@ -85,20 +98,36 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         selected = previous?.let { old ->
             (0 until servers.size()).map { servers.get(it) }.firstOrNull { it.ip == old.ip }
         }
+        pingQueue.clear()
+        pingedIps.clear()
+        filterDirty = true
         val lay = layout()
         searchBox = EditBox(font, lay.searchX, lay.searchY, lay.searchW, lay.searchH, Component.literal("Search"))
         searchBox.setBordered(false)
         searchBox.setTextColor(-1)
         searchBox.setHint(Component.literal("Search servers..."))
         searchBox.setMaxLength(64)
-        searchBox.setResponder { scrollRows = 0 }
+        searchBox.setResponder {
+            scrollRows = 0
+            filterDirty = true
+        }
         addRenderableWidget(searchBox)
-        pingAll()
     }
 
     override fun tick() {
         super.tick()
         pinger.tick()
+        // 每次 tick 只发起一个 ping，避免一次性给几十个服务器建连接/解析 DNS 卡死渲染线程
+        val next = pingQueue.poll() ?: return
+        val holder = EventLoopGroupHolder.remote(mc.options.useNativeTransport())
+        runCatching {
+            pinger.pingServer(
+                next,
+                Runnable { filterDirty = true },
+                Runnable { filterDirty = true },
+                holder,
+            )
+        }
     }
 
     override fun removed() {
@@ -110,23 +139,25 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         mc.gui.setScreen(parent)
     }
 
-    private fun pingAll() {
-        val holder = EventLoopGroupHolder.remote(mc.options.useNativeTransport())
-        for (i in 0 until servers.size()) {
-            val data = servers.get(i)
-            runCatching { pinger.pingServer(data, Runnable { }, Runnable { }, holder) }
-        }
+    /** 只把当前可见、尚未 ping 过的服务器排进队列（打开列表时一次性 ping 全部是卡顿根源）。 */
+    private fun enqueuePing(data: ServerData) {
+        if (data.ping > 0) return
+        if (pingedIps.add(data.ip)) pingQueue.add(data)
     }
 
     private fun filteredServers(): List<ServerData> {
+        if (!filterDirty) return cachedFiltered
         val query = if (::searchBox.isInitialized) searchBox.value.trim().lowercase() else ""
         val out = ArrayList<ServerData>()
         for (i in 0 until servers.size()) {
             val data = servers.get(i)
-            if (onlineOnly && data.ping <= 0) continue
+            // ping == 0 表示还没 ping 完（已排队/可见时自动 ping），只有 -1 才是连不上
+            if (onlineOnly && data.ping < 0) continue
             if (query.isNotEmpty() && !data.name.lowercase().contains(query) && !data.ip.lowercase().contains(query)) continue
             out.add(data)
         }
+        cachedFiltered = out
+        filterDirty = false
         return out
     }
 
@@ -217,10 +248,13 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     }
 
     private fun refresh() {
+        pinger.removeAll()
         servers.load()
         selected = null
         scrollRows = 0
-        pingAll()
+        pingQueue.clear()
+        pingedIps.clear()
+        filterDirty = true
     }
 
     // ===================== 渲染 =====================
@@ -266,6 +300,7 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         hits.add(Hit(labelX - 4, lay.barY, lay.barX + lay.barW, lay.barY + lay.barH) {
             onlineOnly = !onlineOnly
             scrollRows = 0
+            filterDirty = true
         })
 
         // 列表
@@ -279,6 +314,7 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         for (vi in 0 until min(visible, max(0, filtered.size - scrollRows))) {
             val index = scrollRows + vi
             val data = filtered[index]
+            enqueuePing(data)
             val rowY = lay.listY + 8 + vi * (rowH + rowGap)
             val hovered = mouseX in rowX..(rowX + rowW) && mouseY in rowY..(rowY + rowH)
             if (hovered) hoveredRow = index

@@ -127,12 +127,15 @@ public abstract class MixinScreen implements ScreenAddition {
         }
     }
 
-    @Inject(method = "extractBackground", at = @At("TAIL"))
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
     private void liquidbounce$menuThemeBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (this.minecraft == null || this.minecraft.level != null) {
             return;
         }
-        LiquidMenuTheme.INSTANCE.drawVanillaScreenBackground(context, width, height, (Screen) (Object) this);
+        if (LiquidMenuTheme.INSTANCE.drawVanillaScreenBackground(context, width, height, (Screen) (Object) this)) {
+            // 菜单页直接用暗色纯色背景，跳过原版全景/泥土（手机端渲染开销最大的部分）
+            ci.cancel();
+        }
     }
 
     @Unique
