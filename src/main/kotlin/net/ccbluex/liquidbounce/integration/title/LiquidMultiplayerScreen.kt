@@ -136,7 +136,7 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     }
 
     override fun onClose() {
-        mc.gui.setScreen(parent)
+        mc.gui.setScreen(parent ?: CustomTitleScreen())
     }
 
     /** 只对当前可见、尚未 ping 过的服务器发起 ping；ping 本身放到后台线程，避免 DNS 阻塞渲染。 */
@@ -215,13 +215,18 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     private fun editServer(data: ServerData) {
         val editing = ServerData("", data.ip, ServerData.Type.OTHER)
         editing.copyFrom(data)
+        // ViaFabricPlus 把每服务器强制版本存在 ServerData 的附加字段里，copyFrom 不会带过去；
+        // copyNameIconFrom 被 VFP 注入过，会一起同步 viafabricplus_forcedversion（没有装 VFP 时只拷名字/图标）
+        editing.copyNameIconFrom(data)
         mc.gui.setScreen(
             ManageServerScreen(
                 this,
                 Component.translatable("manageServer.edit.title"),
                 { result ->
                     if (result) {
-                        data.name = editing.name
+                        // 编辑页里 VFP 的“设置版本”改的是 editing 对象，这里必须拷回 data，
+                        // 否则选完版本点“完成”后版本会被丢掉
+                        data.copyNameIconFrom(editing)
                         data.ip = editing.ip
                         data.setState(ServerData.State.INITIAL)
                         data.setResourcePackStatus(editing.getResourcePackStatus())

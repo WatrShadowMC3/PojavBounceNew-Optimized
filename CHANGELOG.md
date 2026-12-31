@@ -20,6 +20,8 @@
 - **跳过原版全景背景**：暗色模式下 CustomTitleScreen / LiquidMultiplayerScreen 不再执行原版全景/模糊；MixinScreen 改为直接绘制不透明暗色并取消原版背景（选项、单人世界、服务器管理等菜单页同样受益）
 
 ### 修复
+- **退出服务器返回列表变回原版**：`TitleScreenHook` 现在也会拦截原版 `JoinMultiplayerScreen`，替换成官方主题 `LiquidMultiplayerScreen`（parent 为空时 Back 回 CustomTitleScreen）
+- **ViaFabricPlus 每服务器版本不保存**：编辑服务器时 VFP 的“设置版本”修改的是 ManageServerScreen 传入的 `ServerData` 副本，原版 `copyFrom` 不带 VFP 附加字段；现在编辑前后用 `copyNameIconFrom` 双向同步 viafabricplus_forcedversion，点完成后版本会随 servers.dat 保存
 - **启动崩溃（@Redirect 处理器参数类型）**：Mixin 要求第一个参数类型必须是目标类本身（Button$Plain / CycleButton），写成父类 AbstractButton 会报 InvalidInjectionException；两处处理器参数已分别改为 Button.Plain 与 CycleButton<?>
 - **启动崩溃（CycleButton/Button$Plain Mixin）**：`extractDefaultSprite` 的方法引用 owner 是子类自身（Button$Plain / CycleButton），@Redirect 目标写成 AbstractButton 导致扫描 0 个目标；已拆成两个 Mixin 分别使用精确 owner
 - **启动崩溃（MixinAbstractButtonTheme）**：`extractDefaultSprite` 实际在 `Button$Plain.extractContents` / `CycleButton.extractContents` 中调用，不在 `AbstractButton.extractWidgetRenderState`；原 @Redirect 目标找不到导致 Mixin 注入失败（0/1）。已改为对这两个类的 `extractContents` 重定向
