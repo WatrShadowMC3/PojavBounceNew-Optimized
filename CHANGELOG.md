@@ -9,32 +9,22 @@
 ## v0.43.0-r7（2027-01-01）
 
 ### 新增
-- **击杀嘲讽（KillTaunt）**：从原配置移植——击杀后自动在公屏发一条嘲讽消息（21 条默认文案，支持 `@player` 占位符）；`ChatPatterns` 12 条死亡消息模板识别击杀，`Cooldown` 1500ms、`OncePerPlayer` 每位玩家仅一次、`ChatDetection` 可切换聊天栏/本地击杀检测，`Debug` 输出调试日志
-- **灵动岛音乐模式**：音乐播放器开启且正在播放/暂停时，灵动岛信息行整体替换为「♪ 歌曲名 │ 2:34 / 4:05」，像 iOS 灵动岛的音乐胶囊；同时音乐模块的独立卡片自动隐藏，避免重复显示。灵动岛新增 `Show Music` 开关（默认开启），灵动岛关闭时音乐卡片照常独立显示
-- **Tab 玩家列表避让灵动岛**：按住 Tab 时玩家列表自动下移到灵动岛正下方（间距 8px），不再与胶囊重叠；灵动岛关闭时 Tab 位置不变
-- **Tab 玩家列表融合灵动岛**：灵动岛新增 `Tab List Expand`（默认开启）——按住 Tab 时原版玩家列表隐藏，灵动岛下方展开同风格圆角玻璃玩家名单（名字 + 延迟着色，自己高亮），`Tab List Columns` 1-4 列、`Tab List Max Rows` 每列 4-20 行可调
+- **击杀嘲讽（KillTaunt）**：击杀后自动在公屏发送一条嘲讽消息（21 条默认文案，支持 `@player` 占位符）；支持聊天栏死亡消息与本地击杀两种检测方式，`Cooldown`、`OncePerPlayer` 可调
+- **灵动岛音乐模式**：音乐播放器播放/暂停时，灵动岛信息行替换为「♪ 歌曲名 │ 已播 / 总长」，独立音乐卡片自动隐藏；新增 `Show Music` 开关
+- **Tab 玩家列表融合灵动岛**：按住 Tab 时在灵动岛下方展开同风格玩家名单（名字 + 延迟着色，自己高亮），支持 1-4 列与每列行数设置；灵动岛关闭时恢复原版 Tab 列表
 
 ### 修改
-- **主菜单 / 服务器列表改为官方 LiquidBounce 主题**：主菜单复刻官方 `Title.svelte` 布局（LB Logo + 账号卡、Singleplayer / Multiplayer(+Realms) / LiquidBounce(Proxy Manager / Click GUI / Back) / Options 主按钮，底部 Exit / Basic Mode / Toggle Shader 与 Forum/GitHub/Discord/Twitter/YouTube/官网按钮）；新增官方风格服务器列表（搜索、Online only、ping 颜色、Join/Edit/Remove、Add/Direct/Refresh/Back，保留原版 ServerList 与 ping）；新增 `MixinAbstractButtonTheme` 统一原版按钮样式、`MixinScreen` 给所有主菜单类页面（选项、单人世界、服务器管理等）套暗色背景；补齐官方 LB logo 与 27 个菜单图标
+- **主菜单 / 服务器列表改为官方 LiquidBounce 主题**：主菜单采用官方布局（Logo、账号卡片、Singleplayer / Multiplayer(+Realms) / LiquidBounce / Options 主按钮，底部快捷与社交按钮）；新增官方风格服务器列表（搜索、仅显示在线、延迟着色、加入/编辑/删除、添加/直连/刷新/返回）；所有主菜单类页面统一暗色主题与按钮样式
 
 ### 优化
-- **服务器 ping 移到后台线程**：`ServerStatusPinger.pingServer` 内部会同步解析 DNS，放在渲染线程的 `tick()` 里遇到慢域名/不可达服务器会卡住整个界面（加入瞬间也受影响）；现在由独立守护线程串行执行，并用 generation 防止切屏/刷新后旧 ping 任务污染；点击加入前先停掉后台 ping
-- **服务器列表卡顿/卡死**：打开时不再一次性 ping 全部服务器（改为只给当前可见行排队、每 tick 最多发起 1 个 ping）；服务器过滤结果缓存并在搜索/开关/刷新/ping 完成时失效；Online only 把未 ping 完（0）和连接失败（-1）区分开
-- **启动/主菜单变慢**：背景从每帧 ~540 行逐像素渐变 + 两个大圆（~1200 次填充）改为 12 段色带 + 1 次扫光；fillRounded 从逐行填充改为 2r 圆角行 + 中间一次填充；主按钮圆形图标改用预渲染 PNG（一次 blit）；图标 Identifier 缓存
-- **跳过原版全景背景**：暗色模式下 CustomTitleScreen / LiquidMultiplayerScreen 不再执行原版全景/模糊；MixinScreen 改为直接绘制不透明暗色并取消原版背景（选项、单人世界、服务器管理等菜单页同样受益）
+- **服务器列表**：服务器状态查询移至后台线程，只对可见条目进行 ping；过滤结果缓存，打开列表不再卡顿或卡死
+- **启动与主菜单**：简化背景与圆角绘制，暗色模式下不再渲染原版全景背景，启动到主菜单更快
 
 ### 修复
-- **退出服务器返回列表变回原版**：`TitleScreenHook` 现在也会拦截原版 `JoinMultiplayerScreen`，替换成官方主题 `LiquidMultiplayerScreen`（parent 为空时 Back 回 CustomTitleScreen）
-- **ViaFabricPlus 每服务器版本不保存**：编辑服务器时 VFP 的“设置版本”修改的是 ManageServerScreen 传入的 `ServerData` 副本，原版 `copyFrom` 不带 VFP 附加字段；现在编辑前后用 `copyNameIconFrom` 双向同步 viafabricplus_forcedversion，点完成后版本会随 servers.dat 保存
-- **启动崩溃（@Redirect 处理器参数类型）**：Mixin 要求第一个参数类型必须是目标类本身（Button$Plain / CycleButton），写成父类 AbstractButton 会报 InvalidInjectionException；两处处理器参数已分别改为 Button.Plain 与 CycleButton<?>
-- **启动崩溃（CycleButton/Button$Plain Mixin）**：`extractDefaultSprite` 的方法引用 owner 是子类自身（Button$Plain / CycleButton），@Redirect 目标写成 AbstractButton 导致扫描 0 个目标；已拆成两个 Mixin 分别使用精确 owner
-- **启动崩溃（MixinAbstractButtonTheme）**：`extractDefaultSprite` 实际在 `Button$Plain.extractContents` / `CycleButton.extractContents` 中调用，不在 `AbstractButton.extractWidgetRenderState`；原 @Redirect 目标找不到导致 Mixin 注入失败（0/1）。已改为对这两个类的 `extractContents` 重定向
-- **KillTaunt 非自己击杀也触发**：本地检测此前把玩家退出游戏、离开视野、重生清场等实体移除误当死亡（日志中 `little_piglin 已退出！`、自己死亡重生后都触发了嘲讽）；现改为只认血量真正归零，去掉 `WorldEntityRemoveEvent`/`isRemoved` 判定，自己死亡时清空追踪，本地击杀窗口从 6 秒缩短到 1.5 秒
-- **汉化补全**：修复 `FINAL_DICT` 从未参与翻译查找（LiquidWalk/FastExp/FreeLook/GUICloser 等一直英文）；修复滑块标签「名称+数值」整体匹配导致 Range/Delay/Chance/TrackingBuffer 等不翻译（现在先翻译名称再拼数值）；补全 Add+ 分类（拓展功能）及 12 个模块名（破甲、格挡率、延迟瞬移、火球检测、界面控制器、击杀特效、更多伤害、阻止 Esc、视角转向、Via 数据包修复+、弓飞、音乐播放器）和 70 多个设置项中文（含 KillAura 自动格挡预测系列、BowFly、ViaPacketFix+、GuiController、MusicPlayer、DynamicIsland 等）
-- **KillTaunt 无聊天提示不触发**：新增 `LocalDetection`（默认开启）——攻击命中过的玩家血量归零/实体消失即判定为击杀并嘲讽，不再只依赖服务器死亡消息；聊天检测与本地检测对同一目标 3 秒内去重
-- **KillTaunt 自己死亡误触发**：`被` 句式（如「A被B击杀」）里第一个捕获组是死者，修正后只在第二个捕获组是自己（即自己击杀）时发嘲讽，自己被杀时不触发
-- **KillTaunt 击杀嘲讽不触发**：死亡消息模板中的空格改为可选匹配，兼容无空格格式（如「1358135490被Cirno___baka击杀。」）；捕获名自动去颜色代码/方括号前缀/尾部武器子句与句末句号，`被` 句式占位符写反时仍能解析击杀者
-- **音乐卡片停靠灵动岛**：灵动岛与音乐播放同时开启时，音乐卡片自动贴到灵动岛正下方居中显示，不再重叠；灵动岛关闭或未渲染时音乐卡片回退原位置。音乐模块新增 `Dock To Island` 开关（默认开启）
+- 退出服务器返回列表时显示为原版界面
+- ViaFabricPlus 每服务器版本在编辑后未保存
+- 击杀嘲讽在非本人击杀时误触发
+- 部分模块名与设置项未汉化
 
 ## v0.43.0-r6（2026-12-26）
 
