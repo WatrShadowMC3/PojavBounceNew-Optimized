@@ -205,7 +205,7 @@ class SliderRow(
         } else {
             "${formatNum(currentLo())}${value.suffix}"
         }
-        drawLabel(gfx, "${value.name}  \u00A77$display", label.first, y, label.last - label.first)
+        drawLabel(gfx, "${net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTranslation.t(value.name)}  \u00A77$display", label.first, y, label.last - label.first)
 
         val trackY = y + height(width) / 2 - 2
         val trackX = control.first
@@ -730,7 +730,7 @@ class BindRow(override val indent: Int, private val value: Value<Any>, private v
 class UnsupportedRow(override val indent: Int, private val value: Value<*>) : SettingRow {
     override fun render(gfx: GuiGraphicsExtractor, x: Int, y: Int, width: Int, mouseX: Int, mouseY: Int) {
         val (label, _) = labelAndControlBounds(x, width, indent)
-        drawLabel(gfx, "${value.name} \u00A78(unsupported type)", label.first, y, width - ROW_PAD * 2 - indent)
+        drawLabel(gfx, "${net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTranslation.t(value.name)} \u00A78(unsupported type)", label.first, y, width - ROW_PAD * 2 - indent)
     }
 }
 

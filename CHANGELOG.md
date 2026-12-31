@@ -11,6 +11,7 @@
 - **Tab 玩家列表融合灵动岛**：灵动岛新增 `Tab List Expand`（默认开启）——按住 Tab 时原版玩家列表隐藏，灵动岛下方展开同风格圆角玻璃玩家名单（名字 + 延迟着色，自己高亮），`Tab List Columns` 1-4 列、`Tab List Max Rows` 每列 4-20 行可调
 
 ### 修复
+- **汉化补全**：修复 `FINAL_DICT` 从未参与翻译查找（LiquidWalk/FastExp/FreeLook/GUICloser 等一直英文）；修复滑块标签「名称+数值」整体匹配导致 Range/Delay/Chance/TrackingBuffer 等不翻译（现在先翻译名称再拼数值）；补全 Add+ 分类（拓展功能）及 12 个模块名（破甲、格挡率、延迟瞬移、火球检测、界面控制器、击杀特效、更多伤害、阻止 Esc、视角转向、Via 数据包修复+、弓飞、音乐播放器）和 70 多个设置项中文（含 KillAura 自动格挡预测系列、BowFly、ViaPacketFix+、GuiController、MusicPlayer、DynamicIsland 等）
 - **KillTaunt 无聊天提示不触发**：新增 `LocalDetection`（默认开启）——攻击命中过的玩家血量归零/实体消失即判定为击杀并嘲讽，不再只依赖服务器死亡消息；聊天检测与本地检测对同一目标 3 秒内去重
 - **KillTaunt 自己死亡误触发**：`被` 句式（如「A被B击杀」）里第一个捕获组是死者，修正后只在第二个捕获组是自己（即自己击杀）时发嘲讽，自己被杀时不触发
 - **KillTaunt 击杀嘲讽不触发**：死亡消息模板中的空格改为可选匹配，兼容无空格格式（如「1358135490被Cirno___baka击杀。」）；捕获名自动去颜色代码/方括号前缀/尾部武器子句与句末句号，`被` 句式占位符写反时仍能解析击杀者

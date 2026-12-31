@@ -27,14 +27,14 @@ object ModuleTranslation : ClientModule(
     fun t(text: String): String {
         if (!enabled) return text
         return DICT[text] ?: GROUP_DICT[text] ?: MODULE_DICT[text] ?: EXTRA_DICT[text] ?: FULL_DICT[text]
-            ?: PATCH_DICT[text] ?: text
+            ?: FINAL_DICT[text] ?: PATCH_DICT[text] ?: text
     }
 
     private val DICT: Map<String, String> = buildMap {
         // ======== 分类 ========
         put("Combat", "战斗"); put("Player", "玩家"); put("Movement", "移动")
         put("Render", "渲染"); put("World", "世界"); put("Misc", "杂项")
-        put("Exploit", "漏洞利用"); put("Fun", "娱乐")
+        put("Exploit", "漏洞利用"); put("Fun", "娱乐"); put("Add+", "拓展功能")
         // ======== 模块名 ========
         put("AbortBreaking", "中断破坏"); put("AimAssist", "瞄准辅助"); put("Aimbot", "自瞄")
         put("AirJump", "空中跳跃"); put("AirPlace", "空中放置"); put("Animations", "动画")
@@ -787,6 +787,29 @@ private val FINAL_DICT: Map<String, String> = buildMap {
     put("TuneColor", "调音色"); put("name-captures", "名称捕获"); put("YggdrasilSignatureFix", "Yggdrasil 签名修复")
     put("0.#s", "%/秒"); put("color", "颜色"); put("Fucker", "破坏者")
     put("FallingBlockESP", "下落方块透视"); put("ProjectilePuncher", "投掷物发射器")
+    // ======== 补漏：模块设置名与 Add+ 扩展项 ========
+    put("AddAxeToArmorBreak", "破甲时使用斧头"); put("AirPlaceMode", "空放方块模式"); put("Anvil", "铁砧")
+    put("Auto Play", "自动播放"); put("AutoSwitchBackToLowestDamageWeapon", "自动切回最低伤害武器"); put("AvoidArrow", "躲避箭矢")
+    put("Bg", "背景色"); put("Bg2", "背景色 2"); put("BlinkTicks", "闪烁 tick 数"); put("BurstTicks", "爆发 tick 数")
+    put("C08MaxQueue", "C08 最大队列"); put("CartographyTable", "制图台"); put("ChatWarn", "聊天提示"); put("Cloud", "云雾")
+    put("CritDrop", "暴击下落偏移"); put("CritPattern", "暴击模式"); put("DisableOnGround", "落地关闭"); put("DisplayDelay", "显示延迟")
+    put("Dock To Island", "停靠灵动岛"); put("DuplicateMoveFix", "重复移动修复"); put("EdgeJitter", "边缘抖动")
+    put("Enchanting", "附魔台"); put("Folder", "文件夹"); put("HitCount", "连击次数"); put("LocalDetection", "本地检测")
+    put("Loom", "织布机"); put("MinHurtTime", "最小受伤时间"); put("MinSharp", "最小锋利等级"); put("MultiHit", "多重攻击")
+    put("Official Style", "官方样式"); put("OnGap", "金苹果间隙处理"); put("OnlySilentScreen", "仅静默界面")
+    put("PauseAfterPlace", "放置后暂停"); put("PlaceTimingFix", "放置时机修复"); put("PlayerInventory", "玩家背包")
+    put("Port", "端口"); put("Predict1_8ByRange", "1.8 按范围预测"); put("PredictApproachSpeed", "接近速度阈值")
+    put("PredictCloseRange", "贴身范围"); put("PredictCooldown", "预测冷却"); put("PredictFacingAngle", "面向角度阈值")
+    put("PredictHold", "保持时长"); put("PredictMode", "预测模式"); put("PredictRange", "预测范围")
+    put("PredictRangeHold", "范围保持时长"); put("PredictSwingHold", "挥手保持"); put("PredictSwingWindow", "挥手窗口")
+    put("PredictTurnSpeed", "转身速度阈值"); put("ProxyDns", "代理 DNS"); put("ProxyResourcePacks", "代理资源包")
+    put("ReleaseDelay", "松开延迟"); put("ReleaseInterval", "释放间隔"); put("RequireBlockInHand", "需要手持方块")
+    put("RequireBow", "需要弓"); put("SafetyFirst", "安全优先"); put("SendEvent", "发送事件时机"); put("SetbackPause", "回弹停顿")
+    put("Show Music", "显示音乐"); put("Show Progress", "显示进度"); put("SkipChance", "跳过概率")
+    put("SneakTicks", "潜行 tick 数"); put("SprintDesyncFix", "疾跑不同步修复"); put("SwingOrderFix", "挥手顺序修复"); put("Stonecutter", "切石机")
+    put("SwingEachHit", "每次攻击挥手"); put("Tab List Columns", "玩家列表列数"); put("Tab List Max Rows", "玩家列表最大行数")
+    put("TickEndOrderFix", "tick 结束顺序修复"); put("WindowTick", "统计窗口 tick"); put("X Offset", "X 偏移"); put("Y Offset", "Y 偏移")
+    put("onGap", "金苹果间隙处理")
     // 反作弊版本名(专有名词, 不翻译): Grim*, Vulcan*, Verus*, Spartan*, Sentinel*, Matrix*, Polar*, Paper*, AAC*, Intave*, Bundle*, I~VIII
     // 文件路径(不翻译): hud/*, misc/*, nbs
     // 注解(不翻译): UnusedPrivateProperty, ObjectPropertyNaming, unused
@@ -1890,4 +1913,16 @@ private val FULL_DICT: Map<String, String> = buildMap {
         put("AutoRescue", "自动自救")
         put("IpSpoof", "IP伪装")
         put("KillTaunt", "击杀嘲讽")
+        put("ArmorBreak", "破甲")
+        put("BlockRate", "格挡率")
+        put("DelayBlink", "延迟瞬移")
+        put("FireballCheck", "火球检测")
+        put("GuiController", "界面控制器")
+        put("KillEffect", "击杀特效")
+        put("MoreDamage", "更多伤害")
+        put("NoEsc", "阻止 Esc")
+        put("Turning", "视角转向")
+        put("ViaPacketFix+", "Via 数据包修复+")
+        put("BowFly", "弓飞")
+        put("MusicPlayer", "音乐播放器")
     }
