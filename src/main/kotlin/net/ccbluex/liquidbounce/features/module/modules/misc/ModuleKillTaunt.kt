@@ -20,11 +20,12 @@ package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
 import net.ccbluex.liquidbounce.event.events.ChatReceiveEvent
+import net.ccbluex.liquidbounce.event.events.DeathEvent
 import net.ccbluex.liquidbounce.event.events.EntityHealthUpdateEvent
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
+import net.ccbluex.liquidbounce.event.events.PlayerDeathEvent
 import net.ccbluex.liquidbounce.event.events.PlayerKillEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
-import net.ccbluex.liquidbounce.event.events.WorldEntityRemoveEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -143,13 +144,6 @@ object ModuleKillTaunt : ClientModule(
     }
 
     @Suppress("unused")
-    private val removeHandler = handler<WorldEntityRemoveEvent> { event ->
-        if (!localDetection) return@handler
-        val entity = event.entity as? Player ?: return@handler
-        localKill(entity, "remove")
-    }
-
-    @Suppress("unused")
     private val localTickHandler = handler<GameTickEvent> {
         if (!localDetection || trackedAttacks.isEmpty()) return@handler
         val now = System.currentTimeMillis()
@@ -158,7 +152,8 @@ object ModuleKillTaunt : ClientModule(
             val entity = record.entity
             if (now - record.timeMs > LOCAL_KILL_WINDOW_MS) {
                 trackedAttacks.remove(id)
-            } else if (!entity.isAlive || entity.isRemoved) {
+            } else if (entity.health <= 0f) {
+                // 只认血量真正归零的死亡；实体被移除（退出游戏/离开视野/重生清场）不算击杀
                 localKill(entity, "tick")
             }
         }
@@ -166,6 +161,7 @@ object ModuleKillTaunt : ClientModule(
 
     private fun localKill(entity: LivingEntity, source: String) {
         if (entity === mc.player) return
+        if (mc.player?.isAlive != true) return
         val record = trackedAttacks.remove(entity.id) ?: return
         if (System.currentTimeMillis() - record.timeMs > LOCAL_KILL_WINDOW_MS) return
         val victim = entity.scoreboardName
@@ -174,6 +170,16 @@ object ModuleKillTaunt : ClientModule(
             logger.info("[KillTaunt] local kill detected ({}) victim={}", source, victim)
         }
         taunt(victim)
+    }
+
+    @Suppress("unused")
+    private val deathHandler = handler<DeathEvent> {
+        trackedAttacks.clear()
+    }
+
+    @Suppress("unused")
+    private val playerDeathHandler = handler<PlayerDeathEvent> {
+        trackedAttacks.clear()
     }
 
     @Suppress("unused")
@@ -264,7 +270,7 @@ object ModuleKillTaunt : ClientModule(
     private fun normalizeSpaces(text: String): String = text.replace(Regex("\\s+"), " ").trim()
 
     /** 攻击命中后多久内的死亡算自己的击杀 */
-    private const val LOCAL_KILL_WINDOW_MS = 6000L
+    private const val LOCAL_KILL_WINDOW_MS = 1500L
 
     /** 同一目标去重窗口，避免聊天检测与本地检测重复嘲讽 */
     private const val SAME_VICTIM_WINDOW_MS = 3000L
