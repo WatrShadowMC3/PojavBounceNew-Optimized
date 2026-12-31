@@ -73,6 +73,7 @@
     "minecraft.entity.projectile.MixinProjectileUtil",
     "minecraft.fluid.MixinFlowingFluid",
     "minecraft.gui.MixinAbstractButtonTheme",
+    "minecraft.gui.MixinCycleButtonTheme",
     "minecraft.gui.MixinAbstractContainerScreen",
     "minecraft.gui.MixinBossHealthOverlay",
     "minecraft.gui.MixinChatComponent",
