@@ -20,6 +20,14 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
+ * 服务器状态 ping 在单独的后台线程执行（ServerStatusPinger.pingServer 内部会同步解析 DNS，
+ * 若在渲染线程调用，遇到慢域名/不可达服务器时整个界面会卡住）。
+ */
+private val SERVER_PING_EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+    Thread(r, "LiquidBounce-ServerPing").apply { isDaemon = true }
+}
+
+/**
  * LiquidBounce 官方主题服务器列表（native 复刻 src-theme Multiplayer.svelte）。
  * 保留原版功能：搜索、仅显示在线、加入、添加、直连、编辑、删除、刷新、返回。
  */
@@ -47,8 +55,10 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     private var scrollRows = 0
     private var hoveredRow = -1
     private val hits = ArrayList<Hit>()
-    private val pingQueue = java.util.ArrayDeque<ServerData>()
     private val pingedIps = HashSet<String>()
+
+    @Volatile
+    private var pingGeneration = 0
 
     @Volatile
     private var filterDirty = true
@@ -98,7 +108,7 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         selected = previous?.let { old ->
             (0 until servers.size()).map { servers.get(it) }.firstOrNull { it.ip == old.ip }
         }
-        pingQueue.clear()
+        pingGeneration++
         pingedIps.clear()
         filterDirty = true
         val lay = layout()
@@ -117,20 +127,10 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
     override fun tick() {
         super.tick()
         pinger.tick()
-        // 每次 tick 只发起一个 ping，避免一次性给几十个服务器建连接/解析 DNS 卡死渲染线程
-        val next = pingQueue.poll() ?: return
-        val holder = EventLoopGroupHolder.remote(mc.options.useNativeTransport())
-        runCatching {
-            pinger.pingServer(
-                next,
-                Runnable { filterDirty = true },
-                Runnable { filterDirty = true },
-                holder,
-            )
-        }
     }
 
     override fun removed() {
+        pingGeneration++
         pinger.removeAll()
         super.removed()
     }
@@ -139,10 +139,25 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         mc.gui.setScreen(parent)
     }
 
-    /** 只把当前可见、尚未 ping 过的服务器排进队列（打开列表时一次性 ping 全部是卡顿根源）。 */
+    /** 只对当前可见、尚未 ping 过的服务器发起 ping；ping 本身放到后台线程，避免 DNS 阻塞渲染。 */
     private fun enqueuePing(data: ServerData) {
         if (data.ping > 0) return
-        if (pingedIps.add(data.ip)) pingQueue.add(data)
+        if (!pingedIps.add(data.ip)) return
+        val gen = pingGeneration
+        val holder = EventLoopGroupHolder.remote(mc.options.useNativeTransport())
+        SERVER_PING_EXECUTOR.execute {
+            if (gen != pingGeneration) return@execute
+            runCatching {
+                pinger.pingServer(
+                    data,
+                    Runnable { filterDirty = true },
+                    Runnable { filterDirty = true },
+                    holder,
+                )
+            }
+            // 屏幕已关闭/刷新后，迟到的 ping 连接在这里回收
+            if (gen != pingGeneration) pinger.removeAll()
+        }
     }
 
     private fun filteredServers(): List<ServerData> {
@@ -165,6 +180,9 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         ((lay.listH - 16 + rowGap) / (rowH + rowGap)).coerceAtLeast(1)
 
     private fun join(data: ServerData) {
+        // 进入连接流程前先停掉列表后台 ping，避免连接状态建立时还有状态查询任务在跑
+        pingGeneration++
+        pinger.removeAll()
         ConnectScreen.startConnecting(this, mc, ServerAddress.parseString(data.ip), data, false, null)
     }
 
@@ -252,7 +270,7 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
         servers.load()
         selected = null
         scrollRows = 0
-        pingQueue.clear()
+        pingGeneration++
         pingedIps.clear()
         filterDirty = true
     }
