@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.feat
 import net.ccbluex.liquidbounce.features.module.modules.render.DoRender;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleAntiBlind;
 import net.ccbluex.liquidbounce.integration.screen.ScreenManager;
+import net.ccbluex.liquidbounce.integration.title.LiquidMenuTheme;
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager;
 import net.ccbluex.liquidbounce.utils.text.RunnableClickEvent;
 import net.minecraft.client.Minecraft;
@@ -124,6 +125,14 @@ public abstract class MixinScreen implements ScreenAddition {
             runnableClickEvent.run();
             ci.cancel();
         }
+    }
+
+    @Inject(method = "extractBackground", at = @At("TAIL"))
+    private void liquidbounce$menuThemeBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (this.minecraft == null || this.minecraft.level != null) {
+            return;
+        }
+        LiquidMenuTheme.INSTANCE.drawVanillaScreenBackground(context, width, height, (Screen) (Object) this);
     }
 
     @Unique

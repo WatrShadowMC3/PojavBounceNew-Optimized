@@ -10,6 +10,9 @@
 - **Tab 玩家列表避让灵动岛**：按住 Tab 时玩家列表自动下移到灵动岛正下方（间距 8px），不再与胶囊重叠；灵动岛关闭时 Tab 位置不变
 - **Tab 玩家列表融合灵动岛**：灵动岛新增 `Tab List Expand`（默认开启）——按住 Tab 时原版玩家列表隐藏，灵动岛下方展开同风格圆角玻璃玩家名单（名字 + 延迟着色，自己高亮），`Tab List Columns` 1-4 列、`Tab List Max Rows` 每列 4-20 行可调
 
+### 修改
+- **主菜单 / 服务器列表改为官方 LiquidBounce 主题**：主菜单复刻官方 `Title.svelte` 布局（LB Logo + 账号卡、Singleplayer / Multiplayer(+Realms) / LiquidBounce(Proxy Manager / Click GUI / Back) / Options 主按钮，底部 Exit / Basic Mode / Toggle Shader 与 Forum/GitHub/Discord/Twitter/YouTube/官网按钮）；新增官方风格服务器列表（搜索、Online only、ping 颜色、Join/Edit/Remove、Add/Direct/Refresh/Back，保留原版 ServerList 与 ping）；新增 `MixinAbstractButtonTheme` 统一原版按钮样式、`MixinScreen` 给所有主菜单类页面（选项、单人世界、服务器管理等）套暗色背景；补齐官方 LB logo 与 27 个菜单图标
+
 ### 修复
 - **KillTaunt 非自己击杀也触发**：本地检测此前把玩家退出游戏、离开视野、重生清场等实体移除误当死亡（日志中 `little_piglin 已退出！`、自己死亡重生后都触发了嘲讽）；现改为只认血量真正归零，去掉 `WorldEntityRemoveEvent`/`isRemoved` 判定，自己死亡时清空追踪，本地击杀窗口从 6 秒缩短到 1.5 秒
 - **汉化补全**：修复 `FINAL_DICT` 从未参与翻译查找（LiquidWalk/FastExp/FreeLook/GUICloser 等一直英文）；修复滑块标签「名称+数值」整体匹配导致 Range/Delay/Chance/TrackingBuffer 等不翻译（现在先翻译名称再拼数值）；补全 Add+ 分类（拓展功能）及 12 个模块名（破甲、格挡率、延迟瞬移、火球检测、界面控制器、击杀特效、更多伤害、阻止 Esc、视角转向、Via 数据包修复+、弓飞、音乐播放器）和 70 多个设置项中文（含 KillAura 自动格挡预测系列、BowFly、ViaPacketFix+、GuiController、MusicPlayer、DynamicIsland 等）
