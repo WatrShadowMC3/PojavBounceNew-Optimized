@@ -18,12 +18,18 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
+import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
 import net.ccbluex.liquidbounce.event.events.ChatReceiveEvent
+import net.ccbluex.liquidbounce.event.events.EntityHealthUpdateEvent
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PlayerKillEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
+import net.ccbluex.liquidbounce.event.events.WorldEntityRemoveEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 
 /**
  * 击杀嘲讽（KillTaunt）
@@ -80,6 +86,8 @@ object ModuleKillTaunt : ClientModule(
     private val cooldown by int("Cooldown", 1500, 0..60000, "ms")
     private val oncePerPlayer by boolean("OncePerPlayer", true)
     private val chatDetection by boolean("ChatDetection", true)
+    // 不依赖聊天栏/死亡消息：攻击命中的玩家血量归零或实体消失即视为击杀
+    private val localDetection by boolean("LocalDetection", true)
     private val debug by boolean("Debug", false)
 
     private val placeholder = Regex("\\{(killer|victim)\\}")
@@ -87,6 +95,13 @@ object ModuleKillTaunt : ClientModule(
     /** 已嘲讽过的玩家（小写） */
     private val taunted = HashSet<String>()
     private var lastTauntAt = 0L
+    private var lastVictimKey = ""
+    private var lastVictimAt = 0L
+
+    private class TrackedAttack(val entity: LivingEntity, val timeMs: Long)
+
+    /** 本地击杀检测：最近攻击过的玩家实体 */
+    private val trackedAttacks = HashMap<Int, TrackedAttack>()
 
     @Suppress("unused")
     private val chatHandler = handler<ChatReceiveEvent> { event ->
@@ -110,13 +125,68 @@ object ModuleKillTaunt : ClientModule(
         taunt(event.victim)
     }
 
+    // ============================== 本地击杀检测 ==============================
+
+    @Suppress("unused")
+    private val attackHandler = handler<AttackEntityEvent> { event ->
+        if (!localDetection || event.isCancelled) return@handler
+        val target = event.entity
+        if (target is Player && target !== mc.player) {
+            trackedAttacks[target.id] = TrackedAttack(target, System.currentTimeMillis())
+        }
+    }
+
+    @Suppress("unused")
+    private val healthHandler = handler<EntityHealthUpdateEvent> { event ->
+        if (!localDetection || event.new > 0f) return@handler
+        localKill(event.entity, "health")
+    }
+
+    @Suppress("unused")
+    private val removeHandler = handler<WorldEntityRemoveEvent> { event ->
+        if (!localDetection) return@handler
+        val entity = event.entity as? Player ?: return@handler
+        localKill(entity, "remove")
+    }
+
+    @Suppress("unused")
+    private val localTickHandler = handler<GameTickEvent> {
+        if (!localDetection || trackedAttacks.isEmpty()) return@handler
+        val now = System.currentTimeMillis()
+        for (id in trackedAttacks.keys.toList()) {
+            val record = trackedAttacks[id] ?: continue
+            val entity = record.entity
+            if (now - record.timeMs > LOCAL_KILL_WINDOW_MS) {
+                trackedAttacks.remove(id)
+            } else if (!entity.isAlive || entity.isRemoved) {
+                localKill(entity, "tick")
+            }
+        }
+    }
+
+    private fun localKill(entity: LivingEntity, source: String) {
+        if (entity === mc.player) return
+        val record = trackedAttacks.remove(entity.id) ?: return
+        if (System.currentTimeMillis() - record.timeMs > LOCAL_KILL_WINDOW_MS) return
+        val victim = entity.scoreboardName
+        if (victim.isBlank()) return
+        if (debug) {
+            logger.info("[KillTaunt] local kill detected ({}) victim={}", source, victim)
+        }
+        taunt(victim)
+    }
+
     @Suppress("unused")
     private val worldChangeHandler = handler<WorldChangeEvent> {
         taunted.clear()
+        trackedAttacks.clear()
+        lastVictimKey = ""
     }
 
     override fun onDisabled() {
         taunted.clear()
+        trackedAttacks.clear()
+        lastVictimKey = ""
         super.onDisabled()
     }
 
@@ -129,10 +199,14 @@ object ModuleKillTaunt : ClientModule(
 
         val now = System.currentTimeMillis()
         if (now - lastTauntAt < cooldown) return
+        // 同一次击杀可能同时命中聊天栏和本地检测，同目标 3 秒内只发一次
+        if (key == lastVictimKey && now - lastVictimAt < SAME_VICTIM_WINDOW_MS) return
 
         val template = messages.randomOrNull() ?: return
         val text = template.replace("@player", victim)
         lastTauntAt = now
+        lastVictimKey = key
+        lastVictimAt = now
         if (oncePerPlayer) {
             taunted += key
         }
@@ -188,6 +262,12 @@ object ModuleKillTaunt : ClientModule(
     }
 
     private fun normalizeSpaces(text: String): String = text.replace(Regex("\\s+"), " ").trim()
+
+    /** 攻击命中后多久内的死亡算自己的击杀 */
+    private const val LOCAL_KILL_WINDOW_MS = 6000L
+
+    /** 同一目标去重窗口，避免聊天检测与本地检测重复嘲讽 */
+    private const val SAME_VICTIM_WINDOW_MS = 3000L
 
     private fun stripFormatting(text: String): String =
         text.replace(Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE), "")
