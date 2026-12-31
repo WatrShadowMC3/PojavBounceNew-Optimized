@@ -26,15 +26,22 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * 把所有原版按钮的底图换成 LiquidBounce 官方主题样式
- * （黑色半透明圆角 → 悬停强调色 #4677ff），只替换底图，
- * 按钮文字/图标仍由原版 extractContents 绘制。
+ * 把原版普通按钮与开关按钮（Button$Plain / CycleButton）的底图换成
+ * LiquidBounce 官方主题样式（黑色半透明圆角 → 悬停强调色 #4677ff）。
+ * 只替换 extractDefaultSprite 的调用，文字与状态指示仍由原版绘制。
+ *
+ * 注意：extractDefaultSprite 并不是在 AbstractButton.extractWidgetRenderState
+ * 里调用的，而是在具体子类的 extractContents 中调用，所以这里直接定位到
+ * Button$Plain 与 CycleButton 的 extractContents。
  */
-@Mixin(AbstractButton.class)
+@Mixin(targets = {
+        "net.minecraft.client.gui.components.Button$Plain",
+        "net.minecraft.client.gui.components.CycleButton"
+})
 public abstract class MixinAbstractButtonTheme {
 
     @Redirect(
-            method = "extractWidgetRenderState",
+            method = "extractContents",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/components/AbstractButton;extractDefaultSprite(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
