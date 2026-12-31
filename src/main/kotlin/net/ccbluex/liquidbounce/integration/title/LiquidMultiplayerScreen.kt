@@ -349,20 +349,20 @@ class LiquidMultiplayerScreen(private val parent: Screen?) : Screen(Component.li
                     if (editHover) LiquidMenuTheme.ACCENT else LiquidMenuTheme.TEXT, false,
                 )
                 hits.add(Hit(bx, by, bx + 36, by + bh) { editServer(data) })
-                // ping 标签
-                if (data.ping > 0) {
-                    val pingText = "${data.ping}ms"
-                    val pw = font.width(pingText) + 8
-                    if (bx - 8 - pw > textX + 80) {
-                        val px = bx - 8 - pw
-                        val pcolor = when {
-                            data.ping <= 50 -> LiquidMenuTheme.SUCCESS
-                            data.ping <= 100 -> LiquidMenuTheme.WARNING
-                            else -> LiquidMenuTheme.ERROR
-                        }
-                        LiquidMenuTheme.fillRounded(ctx, px, by + 2, px + pw, by + bh - 2, 4, pcolor)
-                        ctx.text(font, pingText, px + 4, by + (bh - font.lineHeight) / 2, LiquidMenuTheme.TEXT, false)
+            }
+            // ping 标签（所有行都显示，对齐官方 MenuListItem imageText）
+            if (data.ping > 0) {
+                val pingText = "${data.ping}ms"
+                val pw = font.width(pingText) + 8
+                if (bx - 8 - pw > textX + 80) {
+                    val px = bx - 8 - pw
+                    val pcolor = when {
+                        data.ping <= 50 -> LiquidMenuTheme.SUCCESS
+                        data.ping <= 100 -> LiquidMenuTheme.WARNING
+                        else -> LiquidMenuTheme.ERROR
                     }
+                    LiquidMenuTheme.fillRounded(ctx, px, by + 2, px + pw, by + bh - 2, 4, pcolor)
+                    ctx.text(font, pingText, px + 4, by + (bh - font.lineHeight) / 2, LiquidMenuTheme.TEXT, false)
                 }
             }
         }
