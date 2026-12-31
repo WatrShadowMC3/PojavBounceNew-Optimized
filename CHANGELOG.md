@@ -14,6 +14,7 @@
 - **主菜单 / 服务器列表改为官方 LiquidBounce 主题**：主菜单复刻官方 `Title.svelte` 布局（LB Logo + 账号卡、Singleplayer / Multiplayer(+Realms) / LiquidBounce(Proxy Manager / Click GUI / Back) / Options 主按钮，底部 Exit / Basic Mode / Toggle Shader 与 Forum/GitHub/Discord/Twitter/YouTube/官网按钮）；新增官方风格服务器列表（搜索、Online only、ping 颜色、Join/Edit/Remove、Add/Direct/Refresh/Back，保留原版 ServerList 与 ping）；新增 `MixinAbstractButtonTheme` 统一原版按钮样式、`MixinScreen` 给所有主菜单类页面（选项、单人世界、服务器管理等）套暗色背景；补齐官方 LB logo 与 27 个菜单图标
 
 ### 修复
+- **启动崩溃（@Redirect 处理器参数类型）**：Mixin 要求第一个参数类型必须是目标类本身（Button$Plain / CycleButton），写成父类 AbstractButton 会报 InvalidInjectionException；两处处理器参数已分别改为 Button.Plain 与 CycleButton<?>
 - **启动崩溃（CycleButton/Button$Plain Mixin）**：`extractDefaultSprite` 的方法引用 owner 是子类自身（Button$Plain / CycleButton），@Redirect 目标写成 AbstractButton 导致扫描 0 个目标；已拆成两个 Mixin 分别使用精确 owner
 - **启动崩溃（MixinAbstractButtonTheme）**：`extractDefaultSprite` 实际在 `Button$Plain.extractContents` / `CycleButton.extractContents` 中调用，不在 `AbstractButton.extractWidgetRenderState`；原 @Redirect 目标找不到导致 Mixin 注入失败（0/1）。已改为对这两个类的 `extractContents` 重定向
 - **KillTaunt 非自己击杀也触发**：本地检测此前把玩家退出游戏、离开视野、重生清场等实体移除误当死亡（日志中 `little_piglin 已退出！`、自己死亡重生后都触发了嘲讽）；现改为只认血量真正归零，去掉 `WorldEntityRemoveEvent`/`isRemoved` 判定，自己死亡时清空追踪，本地击杀窗口从 6 秒缩短到 1.5 秒

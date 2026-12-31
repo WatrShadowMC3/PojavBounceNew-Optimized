@@ -20,7 +20,7 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.gui;
 
 import net.ccbluex.liquidbounce.integration.title.LiquidMenuTheme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Button;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -43,7 +43,7 @@ public abstract class MixinAbstractButtonTheme {
                     target = "Lnet/minecraft/client/gui/components/Button$Plain;extractDefaultSprite(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
             )
     )
-    private void liquidbounce$themeButtonSprite(AbstractButton button, GuiGraphicsExtractor context) {
+    private void liquidbounce$themeButtonSprite(Button.Plain button, GuiGraphicsExtractor context) {
         LiquidMenuTheme.INSTANCE.drawVanillaButton(
                 context,
                 button.getX(),
